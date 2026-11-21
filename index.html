@@ -1674,6 +1674,13 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
   border-color: var(--glass-border-focus);
 }
 
+.rp-dc-guide {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
 .rp-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -6911,6 +6918,8 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
                   </div>
                 </div>
               </div>
+
+              <div class="rp-dc-guide" id="rp-dc-guide" hidden>1. "Veri Merkezini Aç" ile yeni sekmede açın · 2. Açılan sayfaya buradaki 6 haneli kodu girin.</div>
 
               <form class="rp-dc-secret-form" id="rp-dc-secret-form" autocomplete="off" hidden>
                 <label class="rp-dc-secret-label" id="rp-dc-secret-label" for="rp-dc-secret-input">Ortak Gizli Anahtar</label>
@@ -26351,6 +26360,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const errorRowEl = document.getElementById('rp-dc-error-row');
       const errorMsgEl = document.getElementById('rp-dc-error-msg');
       const activeEl = document.getElementById('rp-dc-active');
+      const guideEl = document.getElementById('rp-dc-guide');
       const editBtnEl = document.getElementById('rp-dc-edit-secret-btn');
       const secretFormEl = document.getElementById('rp-dc-secret-form');
       const secretInputEl = document.getElementById('rp-dc-secret-input');
@@ -26364,6 +26374,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         if (loggedOutEl) loggedOutEl.hidden = false;
         if (authBodyEl) authBodyEl.hidden = true;
         if (unconfiguredEl) unconfiguredEl.hidden = true;
+        if (guideEl) guideEl.hidden = true;
         if (editBtnEl) editBtnEl.hidden = true;
         if (secretFormEl) secretFormEl.hidden = true;
         if (secretInputEl) secretInputEl.value = '';
@@ -26388,6 +26399,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         if (unconfiguredEl) unconfiguredEl.hidden = true;
         if (errorRowEl) errorRowEl.hidden = true;
         if (activeEl) activeEl.hidden = true;
+        if (guideEl) guideEl.hidden = true;
         if (editBtnEl) editBtnEl.hidden = true;
         if (secretFormEl) secretFormEl.hidden = true;
         return;
@@ -26400,6 +26412,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         if (errorRowEl) errorRowEl.hidden = false;
         if (unconfiguredEl) unconfiguredEl.hidden = true;
         if (activeEl) activeEl.hidden = true;
+        if (guideEl) guideEl.hidden = true;
         if (editBtnEl) editBtnEl.hidden = true;
         if (secretFormEl) secretFormEl.hidden = true;
         return;
@@ -26410,6 +26423,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       if (rpDcHasSecret && rpDcCryptoKey) {
         if (unconfiguredEl) unconfiguredEl.hidden = true;
         if (activeEl) activeEl.hidden = false;
+        if (guideEl) guideEl.hidden = false;
         if (editBtnEl) {
           editBtnEl.hidden = !isAdmin;
           editBtnEl.textContent = rpDcEditingSecret ? 'Düzenlemeyi Kapat' : 'Düzenle';
@@ -26426,6 +26440,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         if (codeEl) codeEl.textContent = '------';
         if (countdownEl) countdownEl.textContent = '30 sn';
         if (activeEl) activeEl.hidden = true;
+        if (guideEl) guideEl.hidden = true;
         if (editBtnEl) editBtnEl.hidden = true;
         if (unconfiguredEl) unconfiguredEl.hidden = isAdmin;
         if (secretFormEl) secretFormEl.hidden = !isAdmin;
