@@ -6882,17 +6882,18 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         <div class="glass-surface rp-chart-card" id="rp-chart-card">
           <div class="rp-dc-card" id="rp-dc-card" aria-label="CFD Veri Merkezi Erişimi">
             <div class="rp-dc-logged-out" id="rp-dc-logged-out">
-              <span class="rp-dc-logged-out-text" id="rp-dc-logged-out-text">Veri Merkezine erişmek için Google ile giriş yapın</span>
+              <span class="rp-dc-logged-out-text" id="rp-dc-logged-out-text">Erişim için Google ile giriş yapın</span>
             </div>
 
             <div class="rp-dc-auth-body" id="rp-dc-auth-body" hidden>
               <div class="rp-dc-row" id="rp-dc-main-row">
                 <div class="rp-dc-info">
                   <span class="rp-dc-title" id="rp-dc-title">CFD Veri Merkezi Erişimi</span>
-                  <button type="button" class="rp-dc-link-btn" id="rp-dc-edit-secret-btn" hidden>Anahtarı Güncelle</button>
+                  <button type="button" class="rp-dc-link-btn" id="rp-dc-edit-secret-btn" hidden>Düzenle</button>
                 </div>
 
                 <div class="rp-dc-status-msg" id="rp-dc-loading" hidden>Bağlantı kontrol ediliyor...</div>
+                <div class="rp-dc-status-msg" id="rp-dc-unconfigured" hidden>Yönetici tarafından henüz yapılandırılmadı</div>
 
                 <div class="rp-dc-error-row" id="rp-dc-error-row" hidden>
                   <span class="rp-dc-error-msg" id="rp-dc-error-msg"></span>
@@ -26215,7 +26216,8 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
     /* -------------------------------------------------------------
        CFD VERİ MERKEZİ ERİŞİMİ (AUTH + FIRESTORE SECRET + WEB CRYPTO)
        ------------------------------------------------------------- */
-    const RP_DC_TARGET_ORIGIN = 'https://ais-pre-3z6f32aigceub4eqpw63ys-949636130674.europe-west2.run.app';
+    const DATA_CENTER_URL = 'https://ais-pre-3z6f32aigceub4eqpw63ys-949636130674.europe-west2.run.app';
+    const RP_DC_ADMIN_EMAIL = 'eymenhtz@gmail.com';
     const rpDcEncoder = new TextEncoder();
     let rpDcCryptoKey = null;
     let rpDcHasSecret = false;
@@ -26229,6 +26231,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
     let rpDcAuthEpoch = 0;
     let rpDcBound = false;
     let rpDcCopyFeedbackTimer = null;
+    let unsubRpDcSecret = null;
 
     function isRpDcChartSectionActive() {
       const sec = document.getElementById('sec-chart');
@@ -26237,6 +26240,14 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 
     function getRpDcSignedInUser() {
       return (auth && auth.currentUser) ? auth.currentUser : null;
+    }
+
+    function isRpDcAdminUser(user) {
+      return Boolean(
+        user &&
+        typeof user.email === 'string' &&
+        (user.email === RP_DC_ADMIN_EMAIL || user.email.trim().toLowerCase() === RP_DC_ADMIN_EMAIL)
+      );
     }
 
     async function importRpDcHmacKey(secret) {
@@ -26336,11 +26347,13 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const loggedOutEl = document.getElementById('rp-dc-logged-out');
       const authBodyEl = document.getElementById('rp-dc-auth-body');
       const loadingEl = document.getElementById('rp-dc-loading');
+      const unconfiguredEl = document.getElementById('rp-dc-unconfigured');
       const errorRowEl = document.getElementById('rp-dc-error-row');
       const errorMsgEl = document.getElementById('rp-dc-error-msg');
       const activeEl = document.getElementById('rp-dc-active');
       const editBtnEl = document.getElementById('rp-dc-edit-secret-btn');
       const secretFormEl = document.getElementById('rp-dc-secret-form');
+      const secretInputEl = document.getElementById('rp-dc-secret-input');
       const secretCancelEl = document.getElementById('rp-dc-secret-cancel-btn');
       const codeEl = document.getElementById('rp-dc-code');
       const countdownEl = document.getElementById('rp-dc-countdown');
@@ -26350,16 +26363,29 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         stopRpDcTimer();
         if (loggedOutEl) loggedOutEl.hidden = false;
         if (authBodyEl) authBodyEl.hidden = true;
+        if (unconfiguredEl) unconfiguredEl.hidden = true;
+        if (editBtnEl) editBtnEl.hidden = true;
+        if (secretFormEl) secretFormEl.hidden = true;
+        if (secretInputEl) secretInputEl.value = '';
         if (codeEl) codeEl.textContent = '------';
         if (countdownEl) countdownEl.textContent = '30 sn';
         return;
       }
 
+      const isAdmin = isRpDcAdminUser(user);
       if (loggedOutEl) loggedOutEl.hidden = true;
       if (authBodyEl) authBodyEl.hidden = false;
 
+      if (!isAdmin) {
+        rpDcEditingSecret = false;
+        if (editBtnEl) editBtnEl.hidden = true;
+        if (secretFormEl) secretFormEl.hidden = true;
+        if (secretInputEl) secretInputEl.value = '';
+      }
+
       if (rpDcLoading) {
         if (loadingEl) loadingEl.hidden = false;
+        if (unconfiguredEl) unconfiguredEl.hidden = true;
         if (errorRowEl) errorRowEl.hidden = true;
         if (activeEl) activeEl.hidden = true;
         if (editBtnEl) editBtnEl.hidden = true;
@@ -26372,6 +26398,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       if (rpDcLoadError) {
         if (errorMsgEl) errorMsgEl.textContent = rpDcLoadError;
         if (errorRowEl) errorRowEl.hidden = false;
+        if (unconfiguredEl) unconfiguredEl.hidden = true;
         if (activeEl) activeEl.hidden = true;
         if (editBtnEl) editBtnEl.hidden = true;
         if (secretFormEl) secretFormEl.hidden = true;
@@ -26381,13 +26408,14 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       if (errorRowEl) errorRowEl.hidden = true;
 
       if (rpDcHasSecret && rpDcCryptoKey) {
+        if (unconfiguredEl) unconfiguredEl.hidden = true;
         if (activeEl) activeEl.hidden = false;
         if (editBtnEl) {
-          editBtnEl.hidden = false;
-          editBtnEl.textContent = rpDcEditingSecret ? 'Düzenlemeyi Kapat' : 'Anahtarı Güncelle';
+          editBtnEl.hidden = !isAdmin;
+          editBtnEl.textContent = rpDcEditingSecret ? 'Düzenlemeyi Kapat' : 'Düzenle';
         }
-        if (secretFormEl) secretFormEl.hidden = !rpDcEditingSecret;
-        if (secretCancelEl) secretCancelEl.hidden = !rpDcEditingSecret;
+        if (secretFormEl) secretFormEl.hidden = !(isAdmin && rpDcEditingSecret);
+        if (secretCancelEl) secretCancelEl.hidden = !(isAdmin && rpDcEditingSecret);
         if (isRpDcChartSectionActive()) {
           startRpDcTimer();
         } else {
@@ -26399,14 +26427,23 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         if (countdownEl) countdownEl.textContent = '30 sn';
         if (activeEl) activeEl.hidden = true;
         if (editBtnEl) editBtnEl.hidden = true;
-        if (secretFormEl) secretFormEl.hidden = false;
+        if (unconfiguredEl) unconfiguredEl.hidden = isAdmin;
+        if (secretFormEl) secretFormEl.hidden = !isAdmin;
         if (secretCancelEl) secretCancelEl.hidden = true;
       }
     }
 
-    async function loadRpDcSecretFromFirestore() {
+    function clearRpDcSecretSubscription() {
+      if (unsubRpDcSecret) {
+        try { unsubRpDcSecret(); } catch (_) {}
+        unsubRpDcSecret = null;
+      }
+    }
+
+    function loadRpDcSecretFromFirestore() {
       const user = getRpDcSignedInUser();
       const epochAtStart = ++rpDcAuthEpoch;
+      clearRpDcSecretSubscription();
       stopRpDcTimer();
       rpDcCryptoKey = null;
       rpDcHasSecret = false;
@@ -26432,32 +26469,65 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       rpDcLoading = true;
       renderRpDcCard();
 
-      try {
-        const snap = await getDoc(doc(db, 'appConfig', 'dataCenter'));
+      const applySecretSnapshot = async (snap) => {
         if (epochAtStart !== rpDcAuthEpoch || !getRpDcSignedInUser()) return;
+        try {
+          const rawSecret = snap.exists() ? snap.data()?.secret : '';
+          const trimmedSecret = typeof rawSecret === 'string' ? rawSecret.trim() : '';
 
-        const rawSecret = snap.exists() ? snap.data()?.secret : '';
-        const trimmedSecret = typeof rawSecret === 'string' ? rawSecret.trim() : '';
-
-        if (trimmedSecret.length > 0) {
-          const importedKey = await importRpDcHmacKey(trimmedSecret);
-          if (epochAtStart !== rpDcAuthEpoch || !getRpDcSignedInUser()) return;
-          rpDcCryptoKey = importedKey;
-          rpDcHasSecret = true;
-        } else {
+          if (trimmedSecret.length > 0) {
+            const importedKey = await importRpDcHmacKey(trimmedSecret);
+            if (epochAtStart !== rpDcAuthEpoch || !getRpDcSignedInUser()) return;
+            rpDcCryptoKey = importedKey;
+            rpDcHasSecret = true;
+            rpDcLastStep = -1;
+            rpDcLastRemaining = -1;
+            rpDcCurrentCode = '';
+          } else {
+            rpDcCryptoKey = null;
+            rpDcHasSecret = false;
+            rpDcCurrentCode = '';
+          }
+          rpDcLoadError = '';
+        } catch (err) {
+          if (epochAtStart !== rpDcAuthEpoch) return;
           rpDcCryptoKey = null;
           rpDcHasSecret = false;
+          rpDcLoadError = 'Veri Merkezi yapılandırması işlenemedi.';
+        } finally {
+          if (epochAtStart === rpDcAuthEpoch) {
+            rpDcLoading = false;
+            renderRpDcCard();
+          }
         }
-      } catch (err) {
-        if (epochAtStart !== rpDcAuthEpoch) return;
-        rpDcCryptoKey = null;
-        rpDcHasSecret = false;
-        rpDcLoadError = 'Veri Merkezi yapılandırması okunamadı.';
-      } finally {
-        if (epochAtStart === rpDcAuthEpoch) {
-          rpDcLoading = false;
-          renderRpDcCard();
-        }
+      };
+
+      try {
+        unsubRpDcSecret = onSnapshot(
+          doc(db, 'appConfig', 'dataCenter'),
+          (snap) => {
+            applySecretSnapshot(snap);
+          },
+          () => {
+            if (epochAtStart !== rpDcAuthEpoch) return;
+            rpDcCryptoKey = null;
+            rpDcHasSecret = false;
+            rpDcLoading = false;
+            rpDcLoadError = 'Veri Merkezi yapılandırması okunamadı.';
+            renderRpDcCard();
+          }
+        );
+      } catch (_) {
+        getDoc(doc(db, 'appConfig', 'dataCenter'))
+          .then(applySecretSnapshot)
+          .catch(() => {
+            if (epochAtStart !== rpDcAuthEpoch) return;
+            rpDcCryptoKey = null;
+            rpDcHasSecret = false;
+            rpDcLoading = false;
+            rpDcLoadError = 'Veri Merkezi yapılandırması okunamadı.';
+            renderRpDcCard();
+          });
       }
     }
 
@@ -26468,6 +26538,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         loadRpDcSecretFromFirestore();
       } else {
         rpDcAuthEpoch += 1;
+        clearRpDcSecretSubscription();
         stopRpDcTimer();
         rpDcCryptoKey = null;
         rpDcHasSecret = false;
@@ -26487,7 +26558,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         renderRpDcCard();
         return;
       }
-      if (!rpDcLoading && !rpDcHasSecret && !rpDcLoadError) {
+      if (!unsubRpDcSecret && !rpDcLoading && !rpDcHasSecret && !rpDcLoadError) {
         loadRpDcSecretFromFirestore();
         return;
       }
@@ -26507,9 +26578,16 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const secretSaveBtn = document.getElementById('rp-dc-secret-save-btn');
       const secretCancelBtn = document.getElementById('rp-dc-secret-cancel-btn');
 
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && isRpDcChartSectionActive()) {
+          refreshRpDcCodeTick(false);
+        }
+      });
+
       if (editBtn) {
         editBtn.addEventListener('click', () => {
-          if (!getRpDcSignedInUser() || !rpDcHasSecret) return;
+          const user = getRpDcSignedInUser();
+          if (!isRpDcAdminUser(user) || !rpDcHasSecret) return;
           rpDcEditingSecret = !rpDcEditingSecret;
           if (!rpDcEditingSecret && secretInput) secretInput.value = '';
           renderRpDcCard();
@@ -26537,7 +26615,12 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           e.preventDefault();
           const user = getRpDcSignedInUser();
           if (!user) {
-            showToast('Veri Merkezine erişmek için Google ile giriş yapın.', 'warning');
+            showToast('Erişim için Google ile giriş yapın.', 'warning');
+            renderRpDcCard();
+            return;
+          }
+          if (!isRpDcAdminUser(user)) {
+            showToast('Bu işlem yalnızca yönetici hesabı için yetkilidir.', 'error');
             renderRpDcCard();
             return;
           }
@@ -26586,7 +26669,14 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       if (copyBtn) {
         copyBtn.addEventListener('click', async () => {
           const user = getRpDcSignedInUser();
-          if (!user || !rpDcHasSecret || !rpDcCryptoKey) return;
+          if (!user) {
+            showToast('Erişim için Google ile giriş yapın.', 'warning');
+            return;
+          }
+          if (!rpDcHasSecret || !rpDcCryptoKey) {
+            showToast('Yönetici tarafından henüz yapılandırılmadı.', 'warning');
+            return;
+          }
           await refreshRpDcCodeTick(false);
           const code = rpDcCurrentCode;
           if (!code || code.length !== 6) return;
@@ -26622,12 +26712,12 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         openBtn.addEventListener('click', async () => {
           const user = getRpDcSignedInUser();
           if (!user) {
-            showToast('Veri Merkezine erişmek için Google ile giriş yapın.', 'warning');
+            showToast('Erişim için Google ile giriş yapın.', 'warning');
             renderRpDcCard();
             return;
           }
           if (!rpDcHasSecret || !rpDcCryptoKey) {
-            showToast('Önce ortak gizli anahtar yapılandırılmalıdır.', 'warning');
+            showToast('Yönetici tarafından henüz yapılandırılmadı.', 'warning');
             return;
           }
 
@@ -26637,12 +26727,12 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             const uid = user.uid;
             const hash = await signRpDcHmacBytes(rpDcCryptoKey, `${ts}:${uid}`);
             const sig = formatRpDcHexLower(hash);
-            const url = `${RP_DC_TARGET_ORIGIN}/?pj_ts=${ts}&pj_uid=${encodeURIComponent(uid)}&pj_sig=${sig}`;
+            const url = `${DATA_CENTER_URL}/?pj_ts=${ts}&pj_uid=${encodeURIComponent(uid)}&pj_sig=${sig}`;
             const win = window.open(url, '_blank', 'noopener');
             if (!win) {
               showToast('Yeni sekme engellendi; tarayıcıda açılır pencerelere izin verin.', 'warning');
             }
-          } catch (err) {
+          } catch (_) {
             showToast('İmzalı bağlantı oluşturulamadı.', 'error');
           } finally {
             openBtn.disabled = false;
