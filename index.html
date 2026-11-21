@@ -1219,6 +1219,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 .lightbox-img-box img { max-width: 100%; max-height: 90vh; object-fit: contain; display: block; }
 
 .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 500; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.modal-backdrop.active ~ .toast-container { top: 20px; bottom: auto; }
 .toast-pill {
   padding: 12px 20px;
   border-radius: 999px;
@@ -1428,6 +1429,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
   .chart-canvas-wrapper { height: 230px; }
   .summary-panel { top: calc(10px + 64px + 10px); }
   .toast-container { left: 12px; right: 12px; bottom: 14px; }
+  .modal-backdrop.active ~ .toast-container { top: 12px; bottom: auto; }
   .toast-pill { max-width: 100%; border-radius: var(--radius-md); }
   .modal-content-panel { padding: 18px; border-radius: var(--radius-lg); }
 }
@@ -9904,7 +9906,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
     });
 
-    async function readFileAsScanDataUrl(file, maxDimension = 1440) {
+    async function readFileAsScanDataUrl(file, maxDimension = 1920) {
       if (!file || !file.type || !file.type.startsWith('image/')) return null;
       return new Promise((resolve) => {
         const reader = new FileReader();
@@ -10212,12 +10214,14 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const removed = AppState.currentEditExistingImages.splice(idx, 1)[0];
       if (removed && removed.url) revokeTrackedBlobUrl(removed.url);
       await renderTradeImagesStrip();
+      clearTradeScanOnImageRemoval('journal', removed?.url || null);
     };
 
     window.removePendingImage = async function(idx) {
       const removed = AppState.pendingNewImages.splice(idx, 1)[0];
       if (removed && removed.displayUrl) revokeTrackedBlobUrl(removed.displayUrl);
       await renderTradeImagesStrip();
+      clearTradeScanOnImageRemoval('journal', removed?.displayUrl || null);
     };
 
     /* -------------------------------------------------------------
@@ -11670,8 +11674,9 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         delBtn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          AppState.currentEditBacktestExistingImages.splice(idx, 1);
+          const removed = AppState.currentEditBacktestExistingImages.splice(idx, 1)[0];
           renderBacktestImagesStrip();
+          clearTradeScanOnImageRemoval('backtest', removed?.url || null);
         });
         div.appendChild(delBtn);
 
@@ -11709,9 +11714,10 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         delBtn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (img.displayUrl) revokeTrackedBlobUrl(img.displayUrl);
-          AppState.pendingBacktestNewImages.splice(idx, 1);
+          const removed = AppState.pendingBacktestNewImages.splice(idx, 1)[0];
+          if (removed && removed.displayUrl) revokeTrackedBlobUrl(removed.displayUrl);
           renderBacktestImagesStrip();
+          clearTradeScanOnImageRemoval('backtest', removed?.displayUrl || null);
         });
         div.appendChild(delBtn);
 
@@ -12763,6 +12769,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
     })();
     const lastTradeScanCandidates = { journal: null, backtest: null };
+    const activeTradeScanControllers = { journal: null, backtest: null };
 
     function syncAutoScanToggleUI() {
       const btnIds = ['journalAutoScanToggleBtn', 'backtestAutoScanToggleBtn'];
@@ -12860,6 +12867,12 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
     }
 
     function resetTradeScanStatus(mode) {
+      const ctrl = activeTradeScanControllers[mode];
+      if (ctrl) {
+        ctrl.__cancelledByUser = true;
+        try { ctrl.abort(); } catch (_) {}
+        activeTradeScanControllers[mode] = null;
+      }
       const ui = getScanElementsForMode(mode);
       if (ui.bar) {
         ui.bar.className = 'upload-scan-bar';
@@ -12873,6 +12886,22 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       lastTradeScanCandidates[mode] = null;
       if (activeTradeScanSession && activeTradeScanSession.mode === mode) {
         activeTradeScanSession = null;
+        const backdrop = document.getElementById('tradeScanReviewBackdrop');
+        if (backdrop) backdrop.classList.remove('active');
+      }
+    }
+
+    function clearTradeScanOnImageRemoval(mode, removedPreviewUrl = null) {
+      const remainingCount = mode === 'backtest'
+        ? (AppState.pendingBacktestNewImages.length + AppState.currentEditBacktestExistingImages.length)
+        : (AppState.pendingNewImages.length + AppState.currentEditExistingImages.length);
+      const matchesCandidate = Boolean(
+        removedPreviewUrl &&
+        ((lastTradeScanCandidates[mode] && lastTradeScanCandidates[mode].previewUrl === removedPreviewUrl) ||
+         (activeTradeScanSession && activeTradeScanSession.mode === mode && activeTradeScanSession.previewUrl === removedPreviewUrl))
+      );
+      if (remainingCount === 0 || matchesCandidate) {
+        resetTradeScanStatus(mode);
       }
     }
 
@@ -13311,20 +13340,22 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         }
       }
 
-      const hasErrors = session.errors.length > 0 || Boolean(session.apiError);
-      const hasReviewItems = session.uncertain.length > 0 || Boolean(session.needsStrategy);
+      const hasErrors = !session.staticNoServer && (session.errors.length > 0 || Boolean(session.apiError));
+      const hasReviewItems = session.uncertain.length > 0 || Boolean(session.needsStrategy) || Boolean(session.staticNoServer);
 
       const titleEl = document.getElementById('tradeScanModalTitle');
       if (titleEl) {
-        titleEl.textContent = hasErrors
-          ? 'Eksik / Hatalı Verileri Düzelt ve Kaydet'
-          : 'Görsel Verilerini Kontrol Et ve Kaydet';
+        titleEl.textContent = session.staticNoServer
+          ? 'Görsel Verilerini Tamamla ve Kaydet'
+          : (hasErrors ? 'Eksik / Hatalı Verileri Düzelt ve Kaydet' : 'Görsel Verilerini Kontrol Et ve Kaydet');
       }
 
       const bannerEl = document.getElementById('tradeScanBanner');
       if (bannerEl) {
         bannerEl.className = `trade-scan-banner ${hasErrors ? 'has-error' : (hasReviewItems ? 'has-missing' : '')}`;
-        if (session.apiError) {
+        if (session.staticNoServer) {
+          bannerEl.textContent = session.apiError || 'Statik yayın ortamında analiz sunucusu bağlı değil; görsel eklendi, alanları buradan tamamlayıp kaydedebilirsiniz.';
+        } else if (session.apiError) {
           bannerEl.textContent = `${session.apiError} Bilgileri buradan tamamlayıp onaylayabilir veya Tekrar Tara diyebilirsiniz.`;
         } else if (session.errors.length > 0) {
           bannerEl.textContent = 'Kırmızı işaretli alanları düzeltin veya mevcut değeri doğruysa yanındaki Onayla butonuna basın.';
@@ -13352,7 +13383,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           tagEl.classList.toggle('visible', isErr || isUnc);
           tagEl.classList.toggle('uncertain', isUnc);
           if (isErr) {
-            tagEl.textContent = session.warnings?.[key] || 'Okunamadı';
+            tagEl.textContent = session.warnings?.[key] || (session.staticNoServer ? 'Gerekli' : 'Okunamadı');
           } else if (isUnc) {
             tagEl.textContent = key === 'strategy' ? 'Seç / Onayla' : (session.warnings?.[key] || 'Emin değil');
           }
@@ -13369,7 +13400,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 
       const retryModalBtn = document.getElementById('tradeScanRetryModalBtn');
       if (retryModalBtn) {
-        retryModalBtn.style.display = session.apiError && lastTradeScanCandidates[session.mode] ? 'inline-flex' : 'none';
+        retryModalBtn.style.display = (session.apiError || session.staticNoServer) && lastTradeScanCandidates[session.mode] ? 'inline-flex' : 'none';
       }
 
       const saveBtn = document.getElementById('tradeScanSaveNowBtn');
@@ -13647,6 +13678,72 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
     }
 
+    const STORAGE_KEY_REMOTE_API_BASE = 'pj_remote_api_base';
+    const DEFAULT_REMOTE_API_ORIGIN = 'https://ais-pre-7nmsypsuz5czxroxqdftrk-812604310089.europe-west2.run.app';
+
+    function normalizeApiOrigin(rawUrl) {
+      if (typeof rawUrl !== 'string') return '';
+      const trimmed = rawUrl.trim().replace(/\/+$/, '');
+      if (!trimmed) return '';
+      try {
+        const u = new URL(trimmed);
+        if (u.protocol === 'https:' || u.protocol === 'http:') {
+          return u.origin;
+        }
+      } catch (_) {}
+      return '';
+    }
+
+    (function captureQueryApiBase() {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const qp = params.get('api');
+        if (qp) {
+          const origin = normalizeApiOrigin(qp);
+          if (origin) {
+            localStorage.setItem(STORAGE_KEY_REMOTE_API_BASE, origin);
+          }
+        }
+      } catch (_) {}
+    })();
+
+    function isStaticHostingEnvironment() {
+      const host = (window.location.hostname || '').toLowerCase();
+      if (window.location.protocol === 'file:') return true;
+      return /(?:^|\.)(?:github\.io|gitlab\.io|pages\.dev|netlify\.app|vercel\.app|surge\.sh)$/i.test(host);
+    }
+
+    function resolveAnalyzeTradeImageEndpoints() {
+      const endpoints = [];
+      const pushUnique = (url) => {
+        if (url && !endpoints.includes(url)) endpoints.push(url);
+      };
+
+      const staticHost = isStaticHostingEnvironment();
+      if (!staticHost) {
+        pushUnique('/api/analyze-trade-image');
+      }
+
+      let storedOrigin = '';
+      try {
+        storedOrigin = normalizeApiOrigin(localStorage.getItem(STORAGE_KEY_REMOTE_API_BASE) || '');
+      } catch (_) {}
+      if (storedOrigin && storedOrigin !== window.location.origin) {
+        pushUnique(`${storedOrigin}/api/analyze-trade-image`);
+      }
+
+      const defaultRemote = normalizeApiOrigin(DEFAULT_REMOTE_API_ORIGIN);
+      if (defaultRemote && defaultRemote !== window.location.origin) {
+        pushUnique(`${defaultRemote}/api/analyze-trade-image`);
+      }
+
+      if (staticHost) {
+        pushUnique('/api/analyze-trade-image');
+      }
+
+      return endpoints;
+    }
+
     async function analyzeTradeImageAndPopulate(mode, scanCandidate) {
       if (!scanCandidate || !scanCandidate.dataUrl) return;
       if (isAnalyzingTradeImage) {
@@ -13657,95 +13754,157 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       setTradeAnalysisLock(true);
       const CLIENT_ANALYZE_TIMEOUT_MS = 38000;
       const controller = new AbortController();
+      controller.__cancelledByUser = false;
+      activeTradeScanControllers[mode] = controller;
       const timeoutId = setTimeout(() => controller.abort(), CLIENT_ANALYZE_TIMEOUT_MS);
 
       try {
         lastTradeScanCandidates[mode] = scanCandidate;
         setTradeScanBarState(mode, 'scanning', 'Grafik görseli taranıyor, işlem bilgileri okunuyor...', false, 'Düzenle / Kaydet', false);
 
+        const endpoints = resolveAnalyzeTradeImageEndpoints();
+        const requestBody = JSON.stringify({
+          imageBase64: scanCandidate.dataUrl,
+          mimeType: scanCandidate.mimeType || 'image/png',
+          mode
+        });
+
         let lastErrorMessage = '';
         let isNetworkOrTimeout = false;
+        let sawMissingServerEndpoint = false;
+        let sawJsonApiError = false;
 
-        try {
-          const response = await fetch('/api/analyze-trade-image', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              imageBase64: scanCandidate.dataUrl,
-              mimeType: scanCandidate.mimeType || 'image/png',
-              mode
-            })
-          });
+        for (let i = 0; i < endpoints.length; i++) {
+          const endpointUrl = endpoints[i];
+          const hasNext = i < endpoints.length - 1;
+          try {
+            const response = await fetch(endpointUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: requestBody
+            });
 
-          const contentType = response.headers.get('content-type') || '';
-          const payload = contentType.includes('application/json')
-            ? await response.json().catch(() => ({}))
-            : {};
-          if (!response.ok || !payload || !payload.extracted) {
-            if (!contentType.includes('application/json') && (response.status === 404 || response.status === 405)) {
-              lastErrorMessage = 'Bu statik yayın ortamında görsel analiz sunucusu bulunmuyor; alanları elle tamamlayıp kaydedebilirsiniz.';
-            } else {
-              lastErrorMessage = payload?.error || 'Görsel otomatik okunamadı. Tekrar deneyebilir veya bilgileri elle girebilirsiniz.';
+            const contentType = response.headers.get('content-type') || '';
+            const isJson = contentType.includes('application/json');
+            const payload = isJson ? await response.json().catch(() => ({})) : {};
+
+            if (controller.__cancelledByUser) return;
+
+            if (response.ok && payload && payload.extracted) {
+              const { extracted } = payload;
+              const applyMeta = applyExtractedTradeToForm(mode, extracted) || {};
+              const ui = getScanElementsForMode(mode);
+              const coverage = inspectTradeScanCoverage(ui.prefix, extracted);
+
+              const session = {
+                mode,
+                previewUrl: scanCandidate.previewUrl || scanCandidate.dataUrl,
+                extracted,
+                manualPnlFromScan: Boolean(applyMeta.manualPnlFromScan),
+                missing: coverage.errors,
+                errors: coverage.errors,
+                uncertain: coverage.uncertain,
+                needsStrategy: coverage.needsStrategy,
+                apiError: null,
+                warnings: coverage.warnings
+              };
+              activeTradeScanSession = session;
+
+              if (coverage.errors.length > 0) {
+                setTradeScanBarState(
+                  mode,
+                  'warn',
+                  `Görsel okundu; ${coverage.errors.length} zorunlu alan eksik veya düzeltme gerektiriyor.`,
+                  true,
+                  'Eksikleri Tamamla',
+                  false
+                );
+              } else if (coverage.uncertain.length > 0) {
+                setTradeScanBarState(
+                  mode,
+                  'warn',
+                  `Görsel okundu; ${coverage.uncertain.length} belirsiz alan ve strateji seçimi kontrol bekliyor.`,
+                  true,
+                  'İncele / Kaydet',
+                  false
+                );
+              } else {
+                setTradeScanBarState(
+                  mode,
+                  'ready',
+                  'Görsel okundu; strateji seçip doğrudan kaydedebilirsiniz.',
+                  true,
+                  'İncele / Kaydet',
+                  false
+                );
+              }
+
+              openTradeScanReviewModal(session);
+              return;
             }
+
+            if (!isJson && (response.status === 404 || response.status === 405)) {
+              sawMissingServerEndpoint = true;
+              if (hasNext) continue;
+              lastErrorMessage = isStaticHostingEnvironment()
+                ? 'Statik GitHub Pages ortamında aktif analiz sunucusu bağlı değil. Görsel eklendi; işlem alanlarını formdan veya buradan elle doldurup kaydedebilirsiniz.'
+                : 'Bu yayın ortamında görsel analiz sunucusu bulunmuyor; alanları elle tamamlayıp kaydedebilirsiniz.';
+              break;
+            }
+
+            sawJsonApiError = true;
+            lastErrorMessage = payload?.error || 'Görsel otomatik okunamadı. Tekrar deneyebilir veya bilgileri elle girebilirsiniz.';
             isNetworkOrTimeout = response.status === 504 || response.status === 408;
-          } else {
-            const { extracted } = payload;
-            const applyMeta = applyExtractedTradeToForm(mode, extracted) || {};
-            const ui = getScanElementsForMode(mode);
-            const coverage = inspectTradeScanCoverage(ui.prefix, extracted);
-
-            const session = {
-              mode,
-              previewUrl: scanCandidate.previewUrl || scanCandidate.dataUrl,
-              extracted,
-              manualPnlFromScan: Boolean(applyMeta.manualPnlFromScan),
-              missing: coverage.errors,
-              errors: coverage.errors,
-              uncertain: coverage.uncertain,
-              needsStrategy: coverage.needsStrategy,
-              apiError: null,
-              warnings: coverage.warnings
-            };
-            activeTradeScanSession = session;
-
-            if (coverage.errors.length > 0) {
-              setTradeScanBarState(
-                mode,
-                'warn',
-                `Görsel okundu; ${coverage.errors.length} zorunlu alan eksik veya düzeltme gerektiriyor.`,
-                true,
-                'Eksikleri Tamamla',
-                false
-              );
-            } else if (coverage.uncertain.length > 0) {
-              setTradeScanBarState(
-                mode,
-                'warn',
-                `Görsel okundu; ${coverage.uncertain.length} belirsiz alan ve strateji seçimi kontrol bekliyor.`,
-                true,
-                'İncele / Kaydet',
-                false
-              );
-            } else {
-              setTradeScanBarState(
-                mode,
-                'ready',
-                'Görsel okundu; strateji seçip doğrudan kaydedebilirsiniz.',
-                true,
-                'İncele / Kaydet',
-                false
-              );
+            break;
+          } catch (err) {
+            if (controller.__cancelledByUser) return;
+            if (err && err.name === 'AbortError') {
+              sawJsonApiError = true;
+              isNetworkOrTimeout = true;
+              lastErrorMessage = 'Görsel analizi 38 saniyede tamamlanamadı. Tekrar deneyebilir veya bilgileri elle girebilirsiniz.';
+              break;
             }
-
-            openTradeScanReviewModal(session);
-            return;
+            if (hasNext) {
+              sawMissingServerEndpoint = true;
+              continue;
+            }
+            isNetworkOrTimeout = true;
+            lastErrorMessage = isStaticHostingEnvironment()
+              ? 'Statik yayın ortamından görsel analiz sunucusuna ulaşılamadı. Görsel eklendi; bilgileri formdan elle tamamlayıp kaydedebilirsiniz.'
+              : 'Görsel analiz sunucusuna ulaşılamadı. Tekrar deneyebilir veya bilgileri elle düzenleyebilirsiniz.';
           }
-        } catch (err) {
-          isNetworkOrTimeout = true;
-          lastErrorMessage = err && err.name === 'AbortError'
-            ? 'Görsel analizi 38 saniyede tamamlanamadı. Tekrar deneyebilir veya bilgileri elle girebilirsiniz.'
-            : 'Görsel analiz sunucusuna ulaşılamadı. Tekrar deneyebilir veya bilgileri elle düzenleyebilirsiniz.';
+        }
+
+        if (controller.__cancelledByUser) return;
+
+        const isStaticNoServer = sawMissingServerEndpoint && !sawJsonApiError;
+        if (isStaticNoServer) {
+          const staticMsg = lastErrorMessage || 'Statik yayın ortamında aktif analiz sunucusu bağlı değil; görsel eklendi, alanları elle doldurup kaydedebilirsiniz.';
+          setTradeScanBarState(
+            mode,
+            'warn',
+            'Görsel eklendi — statik sitede otomatik okuma için analiz sunucusu bağlı değil (bilgileri elle girebilirsiniz).',
+            true,
+            'Modalda Doldur',
+            Boolean(lastTradeScanCandidates[mode]),
+            'Tekrar Dene'
+          );
+          const emptyManualFields = ['pair', 'entry', 'exit', 'sl', 'pnl'];
+          activeTradeScanSession = {
+            mode,
+            previewUrl: scanCandidate.previewUrl || scanCandidate.dataUrl,
+            extracted: {},
+            staticNoServer: true,
+            missing: [...emptyManualFields],
+            errors: [...emptyManualFields],
+            uncertain: [],
+            needsStrategy: false,
+            apiError: staticMsg,
+            warnings: {}
+          };
+          showToast('Görsel eklendi. Statik ortamda otomatik okuma için sunucu bağlı olmadığından alanları elle girebilirsiniz.', 'warning');
+          return;
         }
 
         setTradeScanBarState(
@@ -13773,6 +13932,9 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         openTradeScanReviewModal(activeTradeScanSession);
       } finally {
         clearTimeout(timeoutId);
+        if (activeTradeScanControllers[mode] === controller) {
+          activeTradeScanControllers[mode] = null;
+        }
         setTradeAnalysisLock(false);
       }
     }

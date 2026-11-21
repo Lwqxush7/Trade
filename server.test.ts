@@ -314,5 +314,32 @@ test('reconcileExtractedExitPrice snaps crossed SL to SL and preserves manual ex
   assert.equal(manualEarly.result, 'Win');
 });
 
+test('reconcileExtractedExitPrice overrides hallucinated SL/Loss when lastPrice reached TP (NAS100 Short & Long)', () => {
+  const nas100Fixed = reconcileExtractedExitPrice({
+    direction: 'Short',
+    entry: 26432.0,
+    exit: 26527.45,
+    sl: 26527.45,
+    tp: 26050.2,
+    lastPrice: 26049.5,
+    result: 'Loss',
+  });
+  assert.equal(nas100Fixed.exit, 26050.2);
+  assert.equal(nas100Fixed.result, 'Win');
+
+  const longFixed = reconcileExtractedExitPrice({
+    direction: 'Long',
+    entry: 2500.0,
+    exit: 2490.0,
+    sl: 2490.0,
+    tp: 2530.0,
+    lastPrice: 2531.2,
+    result: 'Loss',
+  });
+  assert.equal(longFixed.exit, 2530.0);
+  assert.equal(longFixed.result, 'Win');
+});
+
+
 
 

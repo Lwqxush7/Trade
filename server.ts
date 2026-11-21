@@ -471,13 +471,16 @@ function buildSystemInstruction(): string {
     'Sen profesyonel bir finansal grafik veri çıkarım motorusun. Yüklenen grafik ekran görüntüsünden yalnızca kesin form alanlarını ve kısa teknik notu JSON olarak çıkar.',
     '1. PARİTE & TF: Sol üst veya grafik ortasındaki filigrandan (örn. "XAUUSD · M5", "NAS100 · H1") pair (borsa öneki/.P olmadan) ve timeframe çıkar.',
     '2. TARİH & SAAT: En alttaki X-ekseni saat/tarih etiketlerini ve crosshair saat rozetini oku. Saat okunabiliyorsa time alanını "HH:mm" olarak mutlaka doldur; yıl yoksa 2026 kabul et.',
-    '3. FİYAT & TP/SL KURALI:',
+    '3. FİYAT, TP/SL & SAĞ EKSEN KURALI:',
     '- Pozisyon kutularında yeşil bölge TP, kırmızı bölge SL, orta çizgi Entry fiyatıdır (yeşil üstteyse Long, alttaysa Short).',
-    '- Sağ eksendeki etiketler: "Buy/Long Giriş" = Long entry, "Sell/Short Giriş" = Short entry, kırmızı "SL" = sl, yeşil "TP" = tp.',
-    '- Mumlar veya fiyat TP çizgisine değmiş ya da geçmişse exit MUTLAKA tp fiyatı, result = "Win" olmalıdır; TP ötesindeki anlık mum rozetini exit alma. SL çizgisine değmiş ya da geçmişse exit MUTLAKA sl fiyatı, result = "Loss" olmalıdır.',
+    '- Sağ eksendeki etiketler: "Buy/Long Giriş" = Long entry, "Sell/Short Giriş" = Short entry, kırmızı "SL" = sl, yeşil "TP" = tp. TP/SL dışındaki aktif/son mum kapanış fiyat rozetini lastPrice alanına yaz.',
+    '- KRİTİK: Yatay Entry/SL/TP çizgileri grafiğin solundaki GEÇMİŞ mumların üzerinden geçebilir. Sol taraftaki eski mumlara bakarak ASLA TP veya SL tetiklendi deme! İşlemin kâr (Win) mı zarar (Loss) mı olduğuna YALNIZCA giriş sonrasındaki EN SAĞDAKİ son mumlara ve sağ eksendeki lastPrice rozetine bakarak karar ver.',
+    '- Short işlemde sağdaki son mumlar veya lastPrice yeşil TP çizgisine inmiş ya da altına geçmişse (lastPrice <= tp) exit MUTLAKA tp fiyatı ve result = "Win" olmalıdır (SL değil).',
+    '- Long işlemde sağdaki son mumlar veya lastPrice yeşil TP çizgisine çıkmış ya da üstüne geçmişse (lastPrice >= tp) exit MUTLAKA tp fiyatı ve result = "Win" olmalıdır (SL değil).',
+    '- Yalnızca en sağdaki güncel mumlar/lastPrice gerçekten SL çizgisine gidip SL tarafında sonlandıysa exit = sl ve result = "Loss" yaz.',
     '- Long: Win -> exit > entry, Loss -> exit < entry, sl < entry. Short: Win -> exit < entry, Loss -> exit > entry, sl > entry.',
-    '- Kutu üzerindeki fiyat mesafe yüzdelerini (+0.17% vb.) riskPct alma; açık hesap riski yoksa null bırak. Yalnızca gerçek hesap P/L yazıyorsa pnl döndür, yoksa null.',
-    '4. NOTLAR (notes): "Kullanıcı/Trader/Yatırımcı" kelimelerini ve parite/timeframe/R:R özetini ASLA yazma; yalnızca teknik yürütmeyi 1-2 edilgen Türkçe cümlede anlat.',
+    '- Kutu üzerindeki fiyat mesafe yüzdelerini (+0.17% vb.) riskPct alma; açık hesap riski yoksa null bırak. TP (+$...) veya SL (-$...) etiketindeki dolar değerini yalnızca işlem gerçekten o seviyede kapandıysa pnl al, emin değilsen null bırak.',
+    '4. NOTLAR (notes): "Kullanıcı/Trader/Yatırımcı" kelimelerini ve parite/timeframe/R:R özetini ASLA yazma; yalnızca gerçek sonuca (Win/Loss) uygun teknik yürütmeyi 1-2 edilgen Türkçe cümlede anlat.',
     '5. EMİN OLUNAMAYANLAR (uncertainFields): Yalnızca silik, kesik veya belirsiz alan adlarını ekle ("pair", "direction", "date", "time", "timeframe", "session", "entry", "exit", "sl", "riskPct", "pnl", "result").',
   ].join('\n');
 }
@@ -488,45 +491,69 @@ export function reconcileExtractedExitPrice(params: {
   exit: number | null;
   sl: number | null;
   tp: number | null;
+  lastPrice?: number | null;
   result: 'Win' | 'Loss' | 'BE' | null;
 }): { exit: number | null; result: 'Win' | 'Loss' | 'BE' | null } {
   const { direction, entry, sl, tp } = params;
+  const lastPrice = params.lastPrice ?? null;
   let exit = params.exit;
   let result = params.result;
 
   if (direction === 'Short' && entry !== null) {
-    if (tp !== null && tp < entry) {
-      if (exit !== null && exit <= tp) {
-        exit = tp;
-        result = 'Win';
-      } else if (exit === null && result === 'Win') {
-        exit = tp;
-      }
-    }
-    if (sl !== null && sl > entry) {
-      if (exit !== null && exit >= sl) {
-        exit = sl;
-        result = 'Loss';
-      } else if (exit === null && result === 'Loss') {
-        exit = sl;
-      }
+    const validTp = tp !== null && tp < entry;
+    const validSl = sl !== null && sl > entry;
+    const tpTol = validTp ? (entry - tp) * 0.003 : 0;
+    const slTol = validSl ? (sl - entry) * 0.003 : 0;
+
+    const lastHitTp = validTp && lastPrice !== null && lastPrice <= tp + tpTol;
+    const exitHitTp = validTp && exit !== null && exit <= tp + tpTol;
+    const lastHitSl = validSl && lastPrice !== null && lastPrice >= sl - slTol;
+    const exitHitSl = validSl && exit !== null && exit >= sl - slTol;
+
+    if (lastHitTp) {
+      exit = tp;
+      result = 'Win';
+    } else if (exitHitTp && !lastHitSl) {
+      exit = tp;
+      result = 'Win';
+    } else if (lastHitSl) {
+      exit = sl;
+      result = 'Loss';
+    } else if (exitHitSl) {
+      exit = sl;
+      result = 'Loss';
+    } else if (exit === null && result === 'Win' && validTp) {
+      exit = tp;
+    } else if (exit === null && result === 'Loss' && validSl) {
+      exit = sl;
     }
   } else if (direction === 'Long' && entry !== null) {
-    if (tp !== null && tp > entry) {
-      if (exit !== null && exit >= tp) {
-        exit = tp;
-        result = 'Win';
-      } else if (exit === null && result === 'Win') {
-        exit = tp;
-      }
-    }
-    if (sl !== null && sl < entry) {
-      if (exit !== null && exit <= sl) {
-        exit = sl;
-        result = 'Loss';
-      } else if (exit === null && result === 'Loss') {
-        exit = sl;
-      }
+    const validTp = tp !== null && tp > entry;
+    const validSl = sl !== null && sl < entry;
+    const tpTol = validTp ? (tp - entry) * 0.003 : 0;
+    const slTol = validSl ? (entry - sl) * 0.003 : 0;
+
+    const lastHitTp = validTp && lastPrice !== null && lastPrice >= tp - tpTol;
+    const exitHitTp = validTp && exit !== null && exit >= tp - tpTol;
+    const lastHitSl = validSl && lastPrice !== null && lastPrice <= sl + slTol;
+    const exitHitSl = validSl && exit !== null && exit <= sl + slTol;
+
+    if (lastHitTp) {
+      exit = tp;
+      result = 'Win';
+    } else if (exitHitTp && !lastHitSl) {
+      exit = tp;
+      result = 'Win';
+    } else if (lastHitSl) {
+      exit = sl;
+      result = 'Loss';
+    } else if (exitHitSl) {
+      exit = sl;
+      result = 'Loss';
+    } else if (exit === null && result === 'Win' && validTp) {
+      exit = tp;
+    } else if (exit === null && result === 'Loss' && validSl) {
+      exit = sl;
     }
   }
 
@@ -571,10 +598,15 @@ const TRADE_IMAGE_RESPONSE_SCHEMA = {
       nullable: true,
       description: 'Giriş fiyatı (sayısal). Okunamıyorsa null.'
     },
+    lastPrice: {
+      type: Type.NUMBER,
+      nullable: true,
+      description: 'Sağ eksende en sağdaki son/güncel mumun kapanış fiyatını gösteren renkli fiyat rozeti (örn. TP/SL etiketi dışındaki pembe/yeşil/kırmızı/mavi son fiyat etiketi). Yoksa null.'
+    },
     exit: {
       type: Type.NUMBER,
       nullable: true,
-      description: 'Çıkış / Kapanış fiyatı (sayısal). Fiyat TP çizgisine değdiyse veya geçtiyse MUTLAKA TP fiyatı; SL çizgisine değdiyse veya geçtiyse MUTLAKA SL fiyatı. TP/SL dışındaki anlık mum fiyatını yalnızca TP/SL tetiklenmediyse kullan.'
+      description: 'Çıkış / Kapanış fiyatı (sayısal). En sağdaki son mumlar veya lastPrice TP çizgisine değdiyse/geçtiyse MUTLAKA TP fiyatı; SL çizgisine değdiyse/geçtiyse MUTLAKA SL fiyatı.'
     },
     tp: {
       type: Type.NUMBER,
@@ -617,7 +649,21 @@ const TRADE_IMAGE_RESPONSE_SCHEMA = {
 
 async function startServer() {
   const app = express();
+  app.use('/api', (req: Request, res: Response, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    next();
+  });
   app.use(express.json({ limit: '14mb' }));
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, service: 'prop-journal-api' });
+  });
 
   app.post('/api/analyze-trade-image', async (req: Request, res: Response) => {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -686,7 +732,7 @@ async function startServer() {
                 },
                 {
                   text:
-                    'Grafikteki parite·timeframe filigranını, sağ eksendeki Giriş/SL/TP fiyatlarını ve alt eksendeki tarih/saati çıkar. Fiyat TP/SL çizgisini geçtiyse exit olarak TP/SL çizgisini al. notes alanını edilgen ve kısa yaz.',
+                    'Grafikteki parite·timeframe filigranını, sağ eksendeki Giriş/SL/TP fiyatlarını, en sağdaki son mum fiyat rozetini (lastPrice) ve alt eksendeki tarih/saati çıkar. Sol taraftaki eski mumlara değil, giriş sonrası en sağdaki son muma ve lastPrice rozetine bakarak TP veya SL vurulduğunu belirle. notes alanını edilgen ve kısa yaz.',
                 },
               ],
             },
@@ -724,9 +770,11 @@ async function startServer() {
       const rawExit = toFiniteNumber(parsed.exit);
       const sl = toFiniteNumber(parsed.sl);
       const tp = toFiniteNumber(parsed.tp);
+      const lastPrice = toFiniteNumber(parsed.lastPrice);
       const riskPct = toFiniteNumber(parsed.riskPct);
-      const pnl = toFiniteNumber(parsed.pnl);
-      let result = normalizeResult(parsed.result);
+      let pnl = toFiniteNumber(parsed.pnl);
+      const initialResult = normalizeResult(parsed.result);
+      let result = initialResult;
 
       if (!direction && entry !== null) {
         if (sl !== null && entry !== sl) {
@@ -742,6 +790,7 @@ async function startServer() {
         exit: rawExit,
         sl,
         tp,
+        lastPrice,
         result,
       });
       let exit = reconciled.exit;
@@ -761,7 +810,24 @@ async function startServer() {
         }
       }
 
-      const notes = sanitizeTradeNotes(parsed.notes);
+      if (pnl !== null) {
+        if (result === 'Win' && pnl < 0) {
+          pnl = null;
+        } else if (result === 'Loss' && pnl > 0) {
+          pnl = null;
+        } else if (result === 'BE') {
+          pnl = 0;
+        }
+      }
+
+      let notes = sanitizeTradeNotes(parsed.notes);
+      if (initialResult && result && initialResult !== result) {
+        if (result === 'Win' && /stop|zarar|sl\b/i.test(notes)) {
+          notes = 'Belirlenen giriş seviyesinden açılan pozisyon hedef (TP) seviyesine ulaşarak kârla sonuçlanmıştır.';
+        } else if (result === 'Loss' && /hedef|kâr|karla|tp\b/i.test(notes)) {
+          notes = 'Belirlenen giriş seviyesinden açılan pozisyon stop (SL) seviyesine ulaşarak zararla sonuçlanmıştır.';
+        }
+      }
       const uncertainFields = normalizeUncertainFields(parsed.uncertainFields);
 
       return res.json({
@@ -778,6 +844,7 @@ async function startServer() {
           exit,
           sl,
           tp,
+          lastPrice,
           riskPct: riskPct !== null && riskPct > 0 ? riskPct : null,
           pnl,
           result,
