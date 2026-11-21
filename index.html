@@ -26217,7 +26217,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
        CFD VERİ MERKEZİ ERİŞİMİ (AUTH + FIRESTORE SECRET + WEB CRYPTO)
        ------------------------------------------------------------- */
     const DATA_CENTER_URL = 'https://ais-pre-3z6f32aigceub4eqpw63ys-949636130674.europe-west2.run.app';
-    const RP_DC_ADMIN_EMAIL = 'eymenhtz@gmail.com';
+    const RP_DC_ADMIN_EMAILS = new Set(['eymenhtz@gmail.com', 'ankara06ful@gmail.com']);
     const rpDcEncoder = new TextEncoder();
     let rpDcCryptoKey = null;
     let rpDcHasSecret = false;
@@ -26246,7 +26246,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       return Boolean(
         user &&
         typeof user.email === 'string' &&
-        (user.email === RP_DC_ADMIN_EMAIL || user.email.trim().toLowerCase() === RP_DC_ADMIN_EMAIL)
+        RP_DC_ADMIN_EMAILS.has(user.email.trim().toLowerCase())
       );
     }
 
@@ -26725,7 +26725,8 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           try {
             const ts = String(Math.floor(Date.now() / 1000));
             const uid = user.uid;
-            const hash = await signRpDcHmacBytes(rpDcCryptoKey, `${ts}:${uid}`);
+            const message = ts + ':' + uid;
+            const hash = await signRpDcHmacBytes(rpDcCryptoKey, message);
             const sig = formatRpDcHexLower(hash);
             const url = `${DATA_CENTER_URL}/?pj_ts=${ts}&pj_uid=${encodeURIComponent(uid)}&pj_sig=${sig}`;
             const win = window.open(url, '_blank', 'noopener');
