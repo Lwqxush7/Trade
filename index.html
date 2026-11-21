@@ -1449,6 +1449,231 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
   gap: 16px;
 }
 
+.rp-dc-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--glass-inset);
+  border: 1px solid var(--glass-border);
+}
+
+.rp-dc-card [hidden] {
+  display: none !important;
+}
+
+.rp-dc-logged-out {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+}
+
+.rp-dc-logged-out-text {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.rp-dc-auth-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rp-dc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rp-dc-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rp-dc-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
+}
+
+.rp-dc-link-btn {
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  padding: 4px 10px;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.rp-dc-link-btn:hover {
+  color: var(--text-main);
+  border-color: var(--glass-border-highlight);
+  background: var(--glass-hover-fill);
+}
+
+.rp-dc-active {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.rp-dc-code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  min-width: 102px;
+}
+
+.rp-dc-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.2;
+  color: var(--color-neon-cyan);
+}
+
+.rp-dc-countdown {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.rp-dc-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rp-dc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid var(--glass-border);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast), opacity var(--transition-fast);
+}
+
+.rp-dc-btn:active {
+  transform: scale(0.98);
+}
+
+.rp-dc-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.rp-dc-btn-secondary {
+  background: var(--glass-hover-fill);
+  color: var(--text-main);
+}
+
+.rp-dc-btn-secondary:hover:not(:disabled) {
+  background: var(--glass-hover-fill-strong);
+  border-color: var(--glass-border-highlight);
+}
+
+.rp-dc-btn-primary {
+  background: linear-gradient(135deg, rgba(59, 108, 255, 0.92), rgba(34, 211, 238, 0.82));
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 18px rgba(59, 108, 255, 0.25);
+}
+
+.rp-dc-btn-primary:hover:not(:disabled) {
+  box-shadow: 0 8px 22px rgba(59, 108, 255, 0.38);
+}
+
+.rp-dc-status-msg {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.rp-dc-error-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.rp-dc-error-msg {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+.rp-dc-secret-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px solid var(--glass-border-subtle);
+}
+
+.rp-dc-secret-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.rp-dc-secret-input {
+  flex: 1 1 220px;
+  min-width: 180px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background: rgba(8, 14, 30, 0.55);
+  color: var(--text-main);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.82rem;
+  outline: none;
+}
+
+:root[data-theme="light"] .rp-dc-secret-input {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.rp-dc-secret-input:focus {
+  border-color: var(--glass-border-focus);
+}
+
 .rp-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -4833,6 +5058,20 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
   .rp-toolbar {
     gap: 10px;
   }
+  .rp-dc-active,
+  .rp-dc-error-row,
+  .rp-dc-status-msg {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .rp-dc-actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+  .rp-dc-secret-input {
+    width: 100%;
+  }
   .rp-toolbar .rp-field-file {
     flex: 1 1 100%;
     width: 100%;
@@ -6641,6 +6880,46 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
            ========================================================= -->
       <section class="app-section" id="sec-chart">
         <div class="glass-surface rp-chart-card" id="rp-chart-card">
+          <div class="rp-dc-card" id="rp-dc-card" aria-label="CFD Veri Merkezi Erişimi">
+            <div class="rp-dc-logged-out" id="rp-dc-logged-out">
+              <span class="rp-dc-logged-out-text" id="rp-dc-logged-out-text">Veri Merkezine erişmek için Google ile giriş yapın</span>
+            </div>
+
+            <div class="rp-dc-auth-body" id="rp-dc-auth-body" hidden>
+              <div class="rp-dc-row" id="rp-dc-main-row">
+                <div class="rp-dc-info">
+                  <span class="rp-dc-title" id="rp-dc-title">CFD Veri Merkezi Erişimi</span>
+                  <button type="button" class="rp-dc-link-btn" id="rp-dc-edit-secret-btn" hidden>Anahtarı Güncelle</button>
+                </div>
+
+                <div class="rp-dc-status-msg" id="rp-dc-loading" hidden>Bağlantı kontrol ediliyor...</div>
+
+                <div class="rp-dc-error-row" id="rp-dc-error-row" hidden>
+                  <span class="rp-dc-error-msg" id="rp-dc-error-msg"></span>
+                  <button type="button" class="rp-dc-btn rp-dc-btn-secondary" id="rp-dc-retry-btn">Tekrar Dene</button>
+                </div>
+
+                <div class="rp-dc-active" id="rp-dc-active" hidden>
+                  <div class="rp-dc-code-box" id="rp-dc-code-box">
+                    <span class="rp-dc-code" id="rp-dc-code">------</span>
+                    <span class="rp-dc-countdown" id="rp-dc-countdown">30 sn</span>
+                  </div>
+                  <div class="rp-dc-actions" id="rp-dc-actions">
+                    <button type="button" class="rp-dc-btn rp-dc-btn-secondary" id="rp-dc-copy-btn">Kodu Kopyala</button>
+                    <button type="button" class="rp-dc-btn rp-dc-btn-primary" id="rp-dc-open-btn">Veri Merkezini Aç</button>
+                  </div>
+                </div>
+              </div>
+
+              <form class="rp-dc-secret-form" id="rp-dc-secret-form" autocomplete="off" hidden>
+                <label class="rp-dc-secret-label" id="rp-dc-secret-label" for="rp-dc-secret-input">Ortak Gizli Anahtar</label>
+                <input type="password" class="rp-dc-secret-input" id="rp-dc-secret-input" placeholder="Gizli anahtarı girin" autocomplete="new-password" spellcheck="false">
+                <button type="submit" class="rp-dc-btn rp-dc-btn-primary" id="rp-dc-secret-save-btn">Kaydet</button>
+                <button type="button" class="rp-dc-btn rp-dc-btn-secondary" id="rp-dc-secret-cancel-btn" hidden>İptal</button>
+              </form>
+            </div>
+          </div>
+
           <div class="rp-toolbar" id="rp-toolbar">
             <div class="rp-field rp-field-file">
               <input type="file" id="rp-file-input" class="rp-file-input" accept=".csv,.txt,text/csv,text/plain">
@@ -9014,6 +9293,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 
           bindFirestoreSync(user.uid);
           checkLocalDataForMigration();
+          if (typeof handleRpDcAuthChanged === 'function') handleRpDcAuthChanged(user);
         } else {
           AppState.user = null;
           accountPromptCheckedForUid = null;
@@ -9033,6 +9313,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           loadAppState();
           updateAllModules();
           updateBacktestModules();
+          if (typeof handleRpDcAuthChanged === 'function') handleRpDcAuthChanged(null);
         }
       });
     } else {
@@ -12478,8 +12759,9 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         window.closeSummaryPanel();
       }
 
-      if (tab !== 'chart' && typeof stopRpReplayOnLeave === 'function') {
-        stopRpReplayOnLeave();
+      if (tab !== 'chart') {
+        if (typeof stopRpReplayOnLeave === 'function') stopRpReplayOnLeave();
+        if (typeof stopRpDcTimer === 'function') stopRpDcTimer();
       }
 
       if (tab === 'backtest') {
@@ -12487,6 +12769,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       } else if (tab === 'chart') {
         bindRpChartListeners();
         requestAnimationFrame(() => initOrResizeRpChart());
+        if (typeof syncRpDcOnChartEnter === 'function') syncRpDcOnChartEnter();
       } else if (tab === 'analytics' || tab === 'overview') {
         renderCharts();
       } else if (tab === 'gallery') {
@@ -25929,6 +26212,447 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
     }
 
+    /* -------------------------------------------------------------
+       CFD VERİ MERKEZİ ERİŞİMİ (AUTH + FIRESTORE SECRET + WEB CRYPTO)
+       ------------------------------------------------------------- */
+    const RP_DC_TARGET_ORIGIN = 'https://ais-pre-3z6f32aigceub4eqpw63ys-949636130674.europe-west2.run.app';
+    const rpDcEncoder = new TextEncoder();
+    let rpDcCryptoKey = null;
+    let rpDcHasSecret = false;
+    let rpDcLoading = false;
+    let rpDcLoadError = '';
+    let rpDcEditingSecret = false;
+    let rpDcTimerId = null;
+    let rpDcLastStep = -1;
+    let rpDcLastRemaining = -1;
+    let rpDcCurrentCode = '';
+    let rpDcAuthEpoch = 0;
+    let rpDcBound = false;
+    let rpDcCopyFeedbackTimer = null;
+
+    function isRpDcChartSectionActive() {
+      const sec = document.getElementById('sec-chart');
+      return Boolean(sec && sec.classList.contains('active'));
+    }
+
+    function getRpDcSignedInUser() {
+      return (auth && auth.currentUser) ? auth.currentUser : null;
+    }
+
+    async function importRpDcHmacKey(secret) {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error('Tarayıcı Web Crypto API desteği bulunamadı.');
+      }
+      return window.crypto.subtle.importKey(
+        'raw',
+        rpDcEncoder.encode(secret),
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+    }
+
+    async function signRpDcHmacBytes(key, message) {
+      const sigBuf = await window.crypto.subtle.sign(
+        'HMAC',
+        key,
+        rpDcEncoder.encode(String(message))
+      );
+      return new Uint8Array(sigBuf);
+    }
+
+    function formatRpDcSixDigitCode(hash) {
+      const offset = hash[31] & 0x0f;
+      const bin =
+        ((hash[offset] & 0x7f) << 24) |
+        ((hash[offset + 1] & 0xff) << 16) |
+        ((hash[offset + 2] & 0xff) << 8) |
+        (hash[offset + 3] & 0xff);
+      return String(bin % 1000000).padStart(6, '0');
+    }
+
+    function formatRpDcHexLower(hash) {
+      return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function stopRpDcTimer() {
+      if (rpDcTimerId !== null) {
+        clearInterval(rpDcTimerId);
+        rpDcTimerId = null;
+      }
+    }
+
+    async function refreshRpDcCodeTick(forceRecompute) {
+      const user = getRpDcSignedInUser();
+      if (!user || !rpDcHasSecret || !rpDcCryptoKey || !isRpDcChartSectionActive()) {
+        stopRpDcTimer();
+        return;
+      }
+
+      const nowMs = Date.now();
+      const step = Math.floor(nowMs / 30000);
+      const remaining = 30 - (Math.floor(nowMs / 1000) % 30);
+
+      const countdownEl = document.getElementById('rp-dc-countdown');
+      if (countdownEl && (forceRecompute || remaining !== rpDcLastRemaining)) {
+        rpDcLastRemaining = remaining;
+        countdownEl.textContent = `${remaining} sn`;
+      }
+
+      if (forceRecompute || step !== rpDcLastStep || !rpDcCurrentCode) {
+        const epochAtStart = rpDcAuthEpoch;
+        const activeKey = rpDcCryptoKey;
+        try {
+          const hash = await signRpDcHmacBytes(activeKey, String(step));
+          if (epochAtStart !== rpDcAuthEpoch || activeKey !== rpDcCryptoKey || !getRpDcSignedInUser()) {
+            return;
+          }
+          rpDcLastStep = step;
+          rpDcCurrentCode = formatRpDcSixDigitCode(hash);
+          const codeEl = document.getElementById('rp-dc-code');
+          if (codeEl) codeEl.textContent = rpDcCurrentCode;
+        } catch (err) {
+          rpDcLoadError = err?.message || 'Doğrulama kodu üretilemedi.';
+          stopRpDcTimer();
+          renderRpDcCard();
+        }
+      }
+    }
+
+    function startRpDcTimer() {
+      const user = getRpDcSignedInUser();
+      if (!user || !rpDcHasSecret || !rpDcCryptoKey || !isRpDcChartSectionActive()) {
+        stopRpDcTimer();
+        return;
+      }
+      refreshRpDcCodeTick(true);
+      if (rpDcTimerId !== null) return;
+      rpDcTimerId = setInterval(() => {
+        refreshRpDcCodeTick(false);
+      }, 500);
+    }
+
+    function renderRpDcCard() {
+      const loggedOutEl = document.getElementById('rp-dc-logged-out');
+      const authBodyEl = document.getElementById('rp-dc-auth-body');
+      const loadingEl = document.getElementById('rp-dc-loading');
+      const errorRowEl = document.getElementById('rp-dc-error-row');
+      const errorMsgEl = document.getElementById('rp-dc-error-msg');
+      const activeEl = document.getElementById('rp-dc-active');
+      const editBtnEl = document.getElementById('rp-dc-edit-secret-btn');
+      const secretFormEl = document.getElementById('rp-dc-secret-form');
+      const secretCancelEl = document.getElementById('rp-dc-secret-cancel-btn');
+      const codeEl = document.getElementById('rp-dc-code');
+      const countdownEl = document.getElementById('rp-dc-countdown');
+
+      const user = getRpDcSignedInUser();
+      if (!user) {
+        stopRpDcTimer();
+        if (loggedOutEl) loggedOutEl.hidden = false;
+        if (authBodyEl) authBodyEl.hidden = true;
+        if (codeEl) codeEl.textContent = '------';
+        if (countdownEl) countdownEl.textContent = '30 sn';
+        return;
+      }
+
+      if (loggedOutEl) loggedOutEl.hidden = true;
+      if (authBodyEl) authBodyEl.hidden = false;
+
+      if (rpDcLoading) {
+        if (loadingEl) loadingEl.hidden = false;
+        if (errorRowEl) errorRowEl.hidden = true;
+        if (activeEl) activeEl.hidden = true;
+        if (editBtnEl) editBtnEl.hidden = true;
+        if (secretFormEl) secretFormEl.hidden = true;
+        return;
+      }
+
+      if (loadingEl) loadingEl.hidden = true;
+
+      if (rpDcLoadError) {
+        if (errorMsgEl) errorMsgEl.textContent = rpDcLoadError;
+        if (errorRowEl) errorRowEl.hidden = false;
+        if (activeEl) activeEl.hidden = true;
+        if (editBtnEl) editBtnEl.hidden = true;
+        if (secretFormEl) secretFormEl.hidden = true;
+        return;
+      }
+
+      if (errorRowEl) errorRowEl.hidden = true;
+
+      if (rpDcHasSecret && rpDcCryptoKey) {
+        if (activeEl) activeEl.hidden = false;
+        if (editBtnEl) {
+          editBtnEl.hidden = false;
+          editBtnEl.textContent = rpDcEditingSecret ? 'Düzenlemeyi Kapat' : 'Anahtarı Güncelle';
+        }
+        if (secretFormEl) secretFormEl.hidden = !rpDcEditingSecret;
+        if (secretCancelEl) secretCancelEl.hidden = !rpDcEditingSecret;
+        if (isRpDcChartSectionActive()) {
+          startRpDcTimer();
+        } else {
+          stopRpDcTimer();
+        }
+      } else {
+        stopRpDcTimer();
+        if (codeEl) codeEl.textContent = '------';
+        if (countdownEl) countdownEl.textContent = '30 sn';
+        if (activeEl) activeEl.hidden = true;
+        if (editBtnEl) editBtnEl.hidden = true;
+        if (secretFormEl) secretFormEl.hidden = false;
+        if (secretCancelEl) secretCancelEl.hidden = true;
+      }
+    }
+
+    async function loadRpDcSecretFromFirestore() {
+      const user = getRpDcSignedInUser();
+      const epochAtStart = ++rpDcAuthEpoch;
+      stopRpDcTimer();
+      rpDcCryptoKey = null;
+      rpDcHasSecret = false;
+      rpDcCurrentCode = '';
+      rpDcLastStep = -1;
+      rpDcLastRemaining = -1;
+      rpDcLoadError = '';
+      rpDcEditingSecret = false;
+
+      if (!user) {
+        rpDcLoading = false;
+        renderRpDcCard();
+        return;
+      }
+
+      if (!db) {
+        rpDcLoading = false;
+        rpDcLoadError = 'Firestore bağlantısı hazır değil.';
+        renderRpDcCard();
+        return;
+      }
+
+      rpDcLoading = true;
+      renderRpDcCard();
+
+      try {
+        const snap = await getDoc(doc(db, 'appConfig', 'dataCenter'));
+        if (epochAtStart !== rpDcAuthEpoch || !getRpDcSignedInUser()) return;
+
+        const rawSecret = snap.exists() ? snap.data()?.secret : '';
+        const trimmedSecret = typeof rawSecret === 'string' ? rawSecret.trim() : '';
+
+        if (trimmedSecret.length > 0) {
+          const importedKey = await importRpDcHmacKey(trimmedSecret);
+          if (epochAtStart !== rpDcAuthEpoch || !getRpDcSignedInUser()) return;
+          rpDcCryptoKey = importedKey;
+          rpDcHasSecret = true;
+        } else {
+          rpDcCryptoKey = null;
+          rpDcHasSecret = false;
+        }
+      } catch (err) {
+        if (epochAtStart !== rpDcAuthEpoch) return;
+        rpDcCryptoKey = null;
+        rpDcHasSecret = false;
+        rpDcLoadError = 'Veri Merkezi yapılandırması okunamadı.';
+      } finally {
+        if (epochAtStart === rpDcAuthEpoch) {
+          rpDcLoading = false;
+          renderRpDcCard();
+        }
+      }
+    }
+
+    function handleRpDcAuthChanged(user) {
+      const inputEl = document.getElementById('rp-dc-secret-input');
+      if (inputEl) inputEl.value = '';
+      if (user) {
+        loadRpDcSecretFromFirestore();
+      } else {
+        rpDcAuthEpoch += 1;
+        stopRpDcTimer();
+        rpDcCryptoKey = null;
+        rpDcHasSecret = false;
+        rpDcCurrentCode = '';
+        rpDcLastStep = -1;
+        rpDcLastRemaining = -1;
+        rpDcLoading = false;
+        rpDcLoadError = '';
+        rpDcEditingSecret = false;
+        renderRpDcCard();
+      }
+    }
+
+    function syncRpDcOnChartEnter() {
+      const user = getRpDcSignedInUser();
+      if (!user) {
+        renderRpDcCard();
+        return;
+      }
+      if (!rpDcLoading && !rpDcHasSecret && !rpDcLoadError) {
+        loadRpDcSecretFromFirestore();
+        return;
+      }
+      renderRpDcCard();
+    }
+
+    function initRpDataCenterAccess() {
+      if (rpDcBound) return;
+      rpDcBound = true;
+
+      const copyBtn = document.getElementById('rp-dc-copy-btn');
+      const openBtn = document.getElementById('rp-dc-open-btn');
+      const editBtn = document.getElementById('rp-dc-edit-secret-btn');
+      const retryBtn = document.getElementById('rp-dc-retry-btn');
+      const secretForm = document.getElementById('rp-dc-secret-form');
+      const secretInput = document.getElementById('rp-dc-secret-input');
+      const secretSaveBtn = document.getElementById('rp-dc-secret-save-btn');
+      const secretCancelBtn = document.getElementById('rp-dc-secret-cancel-btn');
+
+      if (editBtn) {
+        editBtn.addEventListener('click', () => {
+          if (!getRpDcSignedInUser() || !rpDcHasSecret) return;
+          rpDcEditingSecret = !rpDcEditingSecret;
+          if (!rpDcEditingSecret && secretInput) secretInput.value = '';
+          renderRpDcCard();
+          if (rpDcEditingSecret && secretInput) secretInput.focus();
+        });
+      }
+
+      if (secretCancelBtn) {
+        secretCancelBtn.addEventListener('click', () => {
+          rpDcEditingSecret = false;
+          if (secretInput) secretInput.value = '';
+          renderRpDcCard();
+        });
+      }
+
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => {
+          if (!getRpDcSignedInUser()) return;
+          loadRpDcSecretFromFirestore();
+        });
+      }
+
+      if (secretForm) {
+        secretForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const user = getRpDcSignedInUser();
+          if (!user) {
+            showToast('Veri Merkezine erişmek için Google ile giriş yapın.', 'warning');
+            renderRpDcCard();
+            return;
+          }
+          if (!db) {
+            showToast('Firestore bağlantısı hazır değil.', 'error');
+            return;
+          }
+          const secretVal = secretInput ? secretInput.value.trim() : '';
+          if (!secretVal) {
+            showToast('Lütfen geçerli bir gizli anahtar girin.', 'warning');
+            return;
+          }
+
+          const epochAtStart = rpDcAuthEpoch;
+          if (secretSaveBtn) secretSaveBtn.disabled = true;
+          try {
+            const importedKey = await importRpDcHmacKey(secretVal);
+            await setDoc(
+              doc(db, 'appConfig', 'dataCenter'),
+              {
+                secret: secretVal,
+                updatedAt: Date.now(),
+                updatedByUid: user.uid
+              },
+              { merge: true }
+            );
+            if (epochAtStart !== rpDcAuthEpoch || !getRpDcSignedInUser()) return;
+            if (secretInput) secretInput.value = '';
+            rpDcCryptoKey = importedKey;
+            rpDcHasSecret = true;
+            rpDcLoadError = '';
+            rpDcEditingSecret = false;
+            rpDcLastStep = -1;
+            rpDcLastRemaining = -1;
+            rpDcCurrentCode = '';
+            renderRpDcCard();
+            showToast('Veri Merkezi gizli anahtarı kaydedildi.', 'success');
+          } catch (err) {
+            showToast('Gizli anahtar kaydedilemedi: ' + (err?.message || 'Yetki hatası'), 'error');
+          } finally {
+            if (secretSaveBtn) secretSaveBtn.disabled = false;
+          }
+        });
+      }
+
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          const user = getRpDcSignedInUser();
+          if (!user || !rpDcHasSecret || !rpDcCryptoKey) return;
+          await refreshRpDcCodeTick(false);
+          const code = rpDcCurrentCode;
+          if (!code || code.length !== 6) return;
+
+          try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+              await navigator.clipboard.writeText(code);
+            } else {
+              const tmp = document.createElement('textarea');
+              tmp.value = code;
+              tmp.setAttribute('readonly', '');
+              tmp.style.position = 'fixed';
+              tmp.style.opacity = '0';
+              document.body.appendChild(tmp);
+              tmp.select();
+              document.execCommand('copy');
+              document.body.removeChild(tmp);
+            }
+            copyBtn.textContent = 'Kopyalandı';
+            if (rpDcCopyFeedbackTimer) clearTimeout(rpDcCopyFeedbackTimer);
+            rpDcCopyFeedbackTimer = setTimeout(() => {
+              copyBtn.textContent = 'Kodu Kopyala';
+              rpDcCopyFeedbackTimer = null;
+            }, 1500);
+            showToast('6 haneli doğrulama kodu kopyalandı.', 'success');
+          } catch (_) {
+            showToast('Kod panoya kopyalanamadı.', 'error');
+          }
+        });
+      }
+
+      if (openBtn) {
+        openBtn.addEventListener('click', async () => {
+          const user = getRpDcSignedInUser();
+          if (!user) {
+            showToast('Veri Merkezine erişmek için Google ile giriş yapın.', 'warning');
+            renderRpDcCard();
+            return;
+          }
+          if (!rpDcHasSecret || !rpDcCryptoKey) {
+            showToast('Önce ortak gizli anahtar yapılandırılmalıdır.', 'warning');
+            return;
+          }
+
+          openBtn.disabled = true;
+          try {
+            const ts = String(Math.floor(Date.now() / 1000));
+            const uid = user.uid;
+            const hash = await signRpDcHmacBytes(rpDcCryptoKey, `${ts}:${uid}`);
+            const sig = formatRpDcHexLower(hash);
+            const url = `${RP_DC_TARGET_ORIGIN}/?pj_ts=${ts}&pj_uid=${encodeURIComponent(uid)}&pj_sig=${sig}`;
+            const win = window.open(url, '_blank', 'noopener');
+            if (!win) {
+              showToast('Yeni sekme engellendi; tarayıcıda açılır pencerelere izin verin.', 'warning');
+            }
+          } catch (err) {
+            showToast('İmzalı bağlantı oluşturulamadı.', 'error');
+          } finally {
+            openBtn.disabled = false;
+          }
+        });
+      }
+
+      renderRpDcCard();
+    }
+
     let propJournalBootstrapped = false;
     function bootstrapPropJournalApp() {
       if (propJournalBootstrapped) return;
@@ -25941,6 +26665,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       updateAllModules();
       updateBacktestModules();
       init3DTilt();
+      initRpDataCenterAccess();
 
       const headerDateEl = document.getElementById('currentHeaderDate');
       if (headerDateEl) {
