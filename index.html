@@ -16365,6 +16365,11 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
     let rpLastPivotSets = [];
     let rpIsSyncingTimeRange = false;
     let rpIsSyncingCrosshair = false;
+    let rpIndLegendSig = '';
+    let rpLegendCrosshairRafId = null;
+    let rpPendingCrosshairTime = null;
+    let rpLineDragRafId = null;
+    let rpLineDragPendingCoords = null;
     let rpIndModalCategory = 'all';
     let rpIndSettingsTargetId = null;
     let rpTzClockTimerId = null;
@@ -17300,8 +17305,55 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
     function renderRpIndLegend(crosshairTime = null) {
       const legendEl = document.getElementById('rp-ind-legend');
       if (!legendEl) return;
+      if (!Array.isArray(rpIndicators) || rpIndicators.length === 0) {
+        if (rpIndLegendSig !== '') {
+          legendEl.innerHTML = '';
+          rpIndLegendSig = '';
+        }
+        return;
+      }
+
+      const structParts = [];
+      for (let i = 0; i < rpIndicators.length; i++) {
+        const ind = rpIndicators[i];
+        const cat = getRpIndicatorCatalogItem(ind.type);
+        if (!cat) continue;
+        structParts.push(`${ind.id}:${ind.type}:${formatRpIndTitle(ind)}:${getRpIndAccentColor(ind)}:${ind.visible === false ? 0 : 1}`);
+      }
+      const nextSig = structParts.join('|');
+
+      if (nextSig === rpIndLegendSig && legendEl.children.length > 0) {
+        rpIndicators.forEach(ind => {
+          const cat = getRpIndicatorCatalogItem(ind.type);
+          if (!cat) return;
+          const valStr = ind.visible !== false ? formatRpIndValueReadout(ind, crosshairTime) : 'Gizli';
+          const chip = legendEl.querySelector(`.rp-ind-chip[data-rp-ind-id="${ind.id}"]`);
+          if (chip) {
+            let valSpan = chip.querySelector('.rp-ind-chip-val');
+            if (valStr) {
+              if (!valSpan) {
+                valSpan = document.createElement('span');
+                valSpan.className = 'rp-ind-chip-val';
+                const acts = chip.querySelector('.rp-ind-chip-acts');
+                chip.insertBefore(valSpan, acts || null);
+              }
+              if (valSpan.textContent !== valStr) valSpan.textContent = valStr;
+            } else if (valSpan) {
+              valSpan.remove();
+            }
+          }
+          if (cat.pane === 'subpane') {
+            const subInst = rpSubPaneInstances.get(ind.id);
+            if (subInst && subInst.valEl && subInst.valEl.textContent !== (valStr || '—')) {
+              subInst.valEl.textContent = valStr || '—';
+            }
+          }
+        });
+        return;
+      }
+
+      rpIndLegendSig = nextSig;
       legendEl.innerHTML = '';
-      if (!Array.isArray(rpIndicators) || rpIndicators.length === 0) return;
 
       rpIndicators.forEach(ind => {
         const cat = getRpIndicatorCatalogItem(ind.type);
@@ -17398,7 +17450,15 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       rpIsSyncingCrosshair = true;
       try {
         const t = param && param.time !== undefined && param.time !== null ? rpResolveTimeToUnixSec(param.time) : null;
-        renderRpIndLegend(t);
+        if (Array.isArray(rpIndicators) && rpIndicators.length > 0) {
+          rpPendingCrosshairTime = t;
+          if (rpLegendCrosshairRafId === null) {
+            rpLegendCrosshairRafId = requestAnimationFrame(() => {
+              rpLegendCrosshairRafId = null;
+              renderRpIndLegend(rpPendingCrosshairTime);
+            });
+          }
+        }
         rpSubPaneInstances.forEach(inst => {
           if (!inst || !inst.chart || !inst.primarySeries || inst.chart === sourceChart) return;
           if (t !== null && typeof inst.chart.setCrosshairPosition === 'function') {
@@ -17438,20 +17498,11 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const theme = AppState.settings.theme || document.documentElement.getAttribute('data-theme') || 'dark';
       const themeOpts = getRpChartThemeOptions(theme);
 
-      if (rpChartInstance && rpOverlaySeriesMap.size > 0) {
-        rpOverlaySeriesMap.forEach(entry => {
-          if (entry && Array.isArray(entry.seriesList)) {
-            entry.seriesList.forEach(s => {
-              try { rpChartInstance.removeSeries(s); } catch (_) {}
-            });
-          }
-        });
-      }
-      rpOverlaySeriesMap.clear();
       rpLastIndicatorOutputs.clear();
       rpLastSessionBoxes = [];
       rpLastPivotSets = [];
 
+      const activeOverlayIds = new Set();
       const activeSubIds = new Set();
       let subPaneLayoutChanged = false;
 
@@ -17463,72 +17514,105 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           const p = ind.params || {};
           const vis = ind.visible !== false;
 
-          if (cat.pane === 'overlay' && rpChartInstance && vis && candles.length > 0) {
-            const seriesList = [];
-            const lStyle = getRpLcLineStyle(p.lineStyle || 'solid');
-            const lw = Math.max(1, Math.min(5, Number(p.lineWidth) || 2));
+          if (cat.pane === 'overlay' && rpChartInstance && vis && candles.length > 0 && ind.type !== 'sessions' && ind.type !== 'pivots') {
+            activeOverlayIds.add(ind.id);
+            const sig = JSON.stringify({ type: ind.type, params: p, theme });
+            const existing = rpOverlaySeriesMap.get(ind.id);
+            const canReuse = existing && existing.sig === sig && Array.isArray(existing.seriesList) && existing.seriesList.length > 0;
+
             if (ind.type === 'ema' || ind.type === 'sma') {
               const data = ind.type === 'ema'
                 ? calcRpEmaSeries(candles, p.period, p.source)
                 : calcRpSmaSeries(candles, p.period, p.source);
-              const s = rpChartInstance.addLineSeries({
-                color: p.color || '#38BDF8',
-                lineWidth: lw,
-                lineStyle: lStyle,
-                priceLineVisible: false,
-                lastValueVisible: true,
-                crosshairMarkerVisible: true
-              });
-              s.setData(data);
-              seriesList.push(s);
+              if (canReuse) {
+                existing.seriesList[0].setData(data);
+              } else {
+                if (existing && Array.isArray(existing.seriesList)) {
+                  existing.seriesList.forEach(s => { try { rpChartInstance.removeSeries(s); } catch (_) {} });
+                }
+                const lStyle = getRpLcLineStyle(p.lineStyle || 'solid');
+                const lw = Math.max(1, Math.min(5, Number(p.lineWidth) || 2));
+                const s = rpChartInstance.addLineSeries({
+                  color: p.color || '#38BDF8',
+                  lineWidth: lw,
+                  lineStyle: lStyle,
+                  priceLineVisible: false,
+                  lastValueVisible: true,
+                  crosshairMarkerVisible: true
+                });
+                s.setData(data);
+                rpOverlaySeriesMap.set(ind.id, { sig, seriesList: [s] });
+              }
               rpLastIndicatorOutputs.set(ind.id, { line: data });
             } else if (ind.type === 'bb') {
               const bb = calcRpBollingerSeries(candles, p.period, p.stdDev, p.source);
-              const sUpper = rpChartInstance.addLineSeries({
-                color: p.upperColor || '#38BDF8',
-                lineWidth: lw,
-                priceLineVisible: false,
-                lastValueVisible: false
-              });
-              const sBasis = rpChartInstance.addLineSeries({
-                color: p.color || '#818CF8',
-                lineWidth: lw,
-                priceLineVisible: false,
-                lastValueVisible: true
-              });
-              const sLower = rpChartInstance.addLineSeries({
-                color: p.lowerColor || '#38BDF8',
-                lineWidth: lw,
-                priceLineVisible: false,
-                lastValueVisible: false
-              });
-              sUpper.setData(bb.upper);
-              sBasis.setData(bb.basis);
-              sLower.setData(bb.lower);
-              seriesList.push(sUpper, sBasis, sLower);
+              if (canReuse && existing.seriesList.length === 3) {
+                existing.seriesList[0].setData(bb.upper);
+                existing.seriesList[1].setData(bb.basis);
+                existing.seriesList[2].setData(bb.lower);
+              } else {
+                if (existing && Array.isArray(existing.seriesList)) {
+                  existing.seriesList.forEach(s => { try { rpChartInstance.removeSeries(s); } catch (_) {} });
+                }
+                const lw = Math.max(1, Math.min(5, Number(p.lineWidth) || 2));
+                const sUpper = rpChartInstance.addLineSeries({
+                  color: p.upperColor || '#38BDF8',
+                  lineWidth: lw,
+                  priceLineVisible: false,
+                  lastValueVisible: false
+                });
+                const sBasis = rpChartInstance.addLineSeries({
+                  color: p.color || '#818CF8',
+                  lineWidth: lw,
+                  priceLineVisible: false,
+                  lastValueVisible: true
+                });
+                const sLower = rpChartInstance.addLineSeries({
+                  color: p.lowerColor || '#38BDF8',
+                  lineWidth: lw,
+                  priceLineVisible: false,
+                  lastValueVisible: false
+                });
+                sUpper.setData(bb.upper);
+                sBasis.setData(bb.basis);
+                sLower.setData(bb.lower);
+                rpOverlaySeriesMap.set(ind.id, { sig, seriesList: [sUpper, sBasis, sLower] });
+              }
               rpLastIndicatorOutputs.set(ind.id, bb);
             } else if (ind.type === 'vwap') {
               const vw = calcRpVwapSeries(candles, p.anchor, p.source, p.bandMult);
-              const sMain = rpChartInstance.addLineSeries({
-                color: p.color || '#F472B6',
-                lineWidth: lw,
-                priceLineVisible: false,
-                lastValueVisible: true
-              });
-              sMain.setData(vw.vwap);
-              seriesList.push(sMain);
-              if (p.showBands) {
-                const bc = p.bandColor || p.color || '#F472B6';
-                const sU = rpChartInstance.addLineSeries({ color: bc, lineWidth: 1, lineStyle: getRpLcLineStyle('dashed'), priceLineVisible: false, lastValueVisible: false });
-                const sL = rpChartInstance.addLineSeries({ color: bc, lineWidth: 1, lineStyle: getRpLcLineStyle('dashed'), priceLineVisible: false, lastValueVisible: false });
-                sU.setData(vw.upper);
-                sL.setData(vw.lower);
-                seriesList.push(sU, sL);
+              const wantBands = Boolean(p.showBands);
+              if (canReuse && existing.seriesList.length === (wantBands ? 3 : 1)) {
+                existing.seriesList[0].setData(vw.vwap);
+                if (wantBands) {
+                  existing.seriesList[1].setData(vw.upper);
+                  existing.seriesList[2].setData(vw.lower);
+                }
+              } else {
+                if (existing && Array.isArray(existing.seriesList)) {
+                  existing.seriesList.forEach(s => { try { rpChartInstance.removeSeries(s); } catch (_) {} });
+                }
+                const lw = Math.max(1, Math.min(5, Number(p.lineWidth) || 2));
+                const seriesList = [];
+                const sMain = rpChartInstance.addLineSeries({
+                  color: p.color || '#F472B6',
+                  lineWidth: lw,
+                  priceLineVisible: false,
+                  lastValueVisible: true
+                });
+                sMain.setData(vw.vwap);
+                seriesList.push(sMain);
+                if (wantBands) {
+                  const bc = p.bandColor || p.color || '#F472B6';
+                  const sU = rpChartInstance.addLineSeries({ color: bc, lineWidth: 1, lineStyle: getRpLcLineStyle('dashed'), priceLineVisible: false, lastValueVisible: false });
+                  const sL = rpChartInstance.addLineSeries({ color: bc, lineWidth: 1, lineStyle: getRpLcLineStyle('dashed'), priceLineVisible: false, lastValueVisible: false });
+                  sU.setData(vw.upper);
+                  sL.setData(vw.lower);
+                  seriesList.push(sU, sL);
+                }
+                rpOverlaySeriesMap.set(ind.id, { sig, seriesList });
               }
               rpLastIndicatorOutputs.set(ind.id, { line: vw.vwap, upper: vw.upper, lower: vw.lower });
-            }
-            if (seriesList.length > 0) {
-              rpOverlaySeriesMap.set(ind.id, { seriesList });
             }
           } else if (ind.type === 'sessions' && vis && candles.length > 0) {
             const boxes = computeRpSessionBoxes(candles, p);
@@ -17540,6 +17624,18 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             rpLastIndicatorOutputs.set(ind.id, { count: sets.length });
           } else if (cat.pane === 'subpane' && vis) {
             activeSubIds.add(ind.id);
+          }
+        });
+      }
+
+      if (rpChartInstance && rpOverlaySeriesMap.size > 0) {
+        Array.from(rpOverlaySeriesMap.keys()).forEach(id => {
+          if (!activeOverlayIds.has(id)) {
+            const entry = rpOverlaySeriesMap.get(id);
+            if (entry && Array.isArray(entry.seriesList)) {
+              entry.seriesList.forEach(s => { try { rpChartInstance.removeSeries(s); } catch (_) {} });
+            }
+            rpOverlaySeriesMap.delete(id);
           }
         });
       }
@@ -17638,56 +17734,74 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
               chart: subChart,
               seriesList: [],
               primarySeries: null,
-              valueMap: new Map()
+              valueMap: new Map(),
+              sig: ''
             };
             rpSubPaneInstances.set(ind.id, inst);
           } else {
             inst.titleSpan.textContent = formatRpIndTitle(ind);
           }
 
-          inst.seriesList.forEach(s => {
-            try { inst.chart.removeSeries(s); } catch (_) {}
-          });
-          inst.seriesList = [];
-          inst.primarySeries = null;
-          inst.valueMap.clear();
+          const subSig = JSON.stringify({ type: ind.type, params: p, theme });
+          const canReuseSub = inst.sig === subSig && inst.seriesList.length > 0;
 
           if (ind.type === 'rsi') {
             const res = calcRpRsiSeries(candles, p.period, p.source, !!p.showMa, p.maPeriod);
-            const sRsi = inst.chart.addLineSeries({
-              color: p.color || '#A78BFA',
-              lineWidth: Math.max(1, Math.min(4, Number(p.lineWidth) || 2)),
-              priceLineVisible: false,
-              lastValueVisible: true,
-              autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } })
-            });
-            sRsi.setData(res.rsi);
-            const ob = Number.isFinite(Number(p.overbought)) ? Number(p.overbought) : 70;
-            const os = Number.isFinite(Number(p.oversold)) ? Number(p.oversold) : 30;
-            sRsi.createPriceLine({ price: ob, color: 'rgba(244,63,94,0.55)', lineWidth: 1, lineStyle: getRpLcLineStyle('dashed'), axisLabelVisible: true, title: '' });
-            sRsi.createPriceLine({ price: 50, color: 'rgba(148,163,184,0.35)', lineWidth: 1, lineStyle: getRpLcLineStyle('dotted'), axisLabelVisible: false, title: '' });
-            sRsi.createPriceLine({ price: os, color: 'rgba(16,185,129,0.55)', lineWidth: 1, lineStyle: getRpLcLineStyle('dashed'), axisLabelVisible: true, title: '' });
-            inst.seriesList.push(sRsi);
-            inst.primarySeries = sRsi;
+            inst.valueMap.clear();
             res.rsi.forEach(pt => inst.valueMap.set(pt.time, pt.value));
-            if (p.showMa && res.ma.length > 0) {
-              const sMa = inst.chart.addLineSeries({ color: p.maColor || '#FBBF24', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false });
-              sMa.setData(res.ma);
-              inst.seriesList.push(sMa);
+            if (canReuseSub && inst.seriesList.length === (p.showMa && res.ma.length > 0 ? 2 : (p.showMa ? 2 : 1))) {
+              inst.seriesList[0].setData(res.rsi);
+              if (inst.seriesList[1]) inst.seriesList[1].setData(res.ma);
+            } else {
+              inst.seriesList.forEach(s => { try { inst.chart.removeSeries(s); } catch (_) {} });
+              inst.seriesList = [];
+              inst.primarySeries = null;
+              const sRsi = inst.chart.addLineSeries({
+                color: p.color || '#A78BFA',
+                lineWidth: Math.max(1, Math.min(4, Number(p.lineWidth) || 2)),
+                priceLineVisible: false,
+                lastValueVisible: true,
+                autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } })
+              });
+              sRsi.setData(res.rsi);
+              const ob = Number.isFinite(Number(p.overbought)) ? Number(p.overbought) : 70;
+              const os = Number.isFinite(Number(p.oversold)) ? Number(p.oversold) : 30;
+              sRsi.createPriceLine({ price: ob, color: 'rgba(244,63,94,0.55)', lineWidth: 1, lineStyle: getRpLcLineStyle('dashed'), axisLabelVisible: true, title: '' });
+              sRsi.createPriceLine({ price: 50, color: 'rgba(148,163,184,0.35)', lineWidth: 1, lineStyle: getRpLcLineStyle('dotted'), axisLabelVisible: false, title: '' });
+              sRsi.createPriceLine({ price: os, color: 'rgba(16,185,129,0.55)', lineWidth: 1, lineStyle: getRpLcLineStyle('dashed'), axisLabelVisible: true, title: '' });
+              inst.seriesList.push(sRsi);
+              inst.primarySeries = sRsi;
+              if (p.showMa) {
+                const sMa = inst.chart.addLineSeries({ color: p.maColor || '#FBBF24', lineWidth: 1.4, priceLineVisible: false, lastValueVisible: false });
+                sMa.setData(res.ma);
+                inst.seriesList.push(sMa);
+              }
+              inst.sig = subSig;
             }
             rpLastIndicatorOutputs.set(ind.id, res);
           } else if (ind.type === 'macd') {
             const res = calcRpMacdSeries(candles, p.fastPeriod, p.slowPeriod, p.signalPeriod, p.source, p);
-            const sHist = inst.chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
-            sHist.setData(res.hist);
-            const sMacd = inst.chart.addLineSeries({ color: p.macdColor || '#38BDF8', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: true });
-            sMacd.setData(res.macd);
-            const sSig = inst.chart.addLineSeries({ color: p.signalColor || '#F59E0B', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true });
-            sSig.setData(res.signal);
-            sMacd.createPriceLine({ price: 0, color: 'rgba(148,163,184,0.42)', lineWidth: 1, lineStyle: getRpLcLineStyle('dotted'), axisLabelVisible: false, title: '' });
-            inst.seriesList.push(sHist, sMacd, sSig);
-            inst.primarySeries = sMacd;
+            inst.valueMap.clear();
             res.macd.forEach(pt => inst.valueMap.set(pt.time, pt.value));
+            if (canReuseSub && inst.seriesList.length === 3) {
+              inst.seriesList[0].setData(res.hist);
+              inst.seriesList[1].setData(res.macd);
+              inst.seriesList[2].setData(res.signal);
+            } else {
+              inst.seriesList.forEach(s => { try { inst.chart.removeSeries(s); } catch (_) {} });
+              inst.seriesList = [];
+              inst.primarySeries = null;
+              const sHist = inst.chart.addHistogramSeries({ priceLineVisible: false, lastValueVisible: false });
+              sHist.setData(res.hist);
+              const sMacd = inst.chart.addLineSeries({ color: p.macdColor || '#38BDF8', lineWidth: 1.8, priceLineVisible: false, lastValueVisible: true });
+              sMacd.setData(res.macd);
+              const sSig = inst.chart.addLineSeries({ color: p.signalColor || '#F59E0B', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: true });
+              sSig.setData(res.signal);
+              sMacd.createPriceLine({ price: 0, color: 'rgba(148,163,184,0.42)', lineWidth: 1, lineStyle: getRpLcLineStyle('dotted'), axisLabelVisible: false, title: '' });
+              inst.seriesList.push(sHist, sMacd, sSig);
+              inst.primarySeries = sMacd;
+              inst.sig = subSig;
+            }
             rpLastIndicatorOutputs.set(ind.id, res);
           }
 
@@ -17706,8 +17820,8 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       renderRpIndLegend();
       if (subPaneLayoutChanged) {
         requestAnimationFrame(() => resizeRpChart());
-      } else if (typeof renderRpDrawings === 'function') {
-        renderRpDrawings();
+      } else if (typeof scheduleRpDrawRender === 'function') {
+        scheduleRpDrawRender();
       }
     }
 
@@ -19884,6 +19998,16 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const panel = document.getElementById('rp-ctx-trade-panel');
       if (!chartWrap || !panel) return;
 
+      if (rpDraggingLine || rpLinePointerState) stopRpLineDrag();
+      if (typeof clearRpLockedCrosshair === 'function') clearRpLockedCrosshair(true);
+      if (rpHoveredDrawingId && !rpSelectedDrawingId) {
+        rpHoveredDrawingId = null;
+        chartWrap.classList.remove('rp-drawing-hover');
+        chartWrap.style.removeProperty('--rp-draw-cursor');
+        syncRpDrawPropsBar();
+        if (typeof scheduleRpDrawRender === 'function') scheduleRpDrawRender();
+      }
+
       const wasOpen = panel.classList.contains('visible');
       closeRpSettingsPanel();
       closeRpTradeActionMenu();
@@ -20069,11 +20193,20 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 
     function stopRpLineDrag() {
       rpLinePointerState = null;
-      if (!rpDraggingLine) return;
+      rpLineDragPendingCoords = null;
+      if (rpLineDragRafId !== null) {
+        cancelAnimationFrame(rpLineDragRafId);
+        rpLineDragRafId = null;
+      }
+      const hadDrag = Boolean(rpDraggingLine);
       rpDraggingLine = null;
       if (typeof clearRpLockedCrosshair === 'function') {
         clearRpLockedCrosshair(true);
       }
+      if (typeof setRpNativeCrosshairSuppressed === 'function') {
+        setRpNativeCrosshairSuppressed(false);
+      }
+      if (!hadDrag) return;
       if (rpChartInstance) {
         rpChartInstance.applyOptions({ handleScroll: true, handleScale: true });
       }
@@ -20989,6 +21122,23 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
     }
 
+    function clearTransientRpDrawingGlowOnStep() {
+      if (rpHoverClearTimer) {
+        clearTimeout(rpHoverClearTimer);
+        rpHoverClearTimer = null;
+      }
+      if (rpHoveredDrawingId || rpHoverMagnetPx) {
+        rpHoveredDrawingId = null;
+        rpHoverMagnetPx = null;
+        const wrap = document.getElementById('rp-chart-wrap');
+        if (wrap) {
+          wrap.classList.remove('rp-drawing-hover');
+          wrap.style.removeProperty('--rp-draw-cursor');
+        }
+        if (typeof syncRpDrawPropsBar === 'function') syncRpDrawPropsBar();
+      }
+    }
+
     function stepRpReplayForward() {
       if (!rpReplayActive || !rpCandlestickSeries || rpLoadedCandles.length === 0) return false;
       if (!canStepRpReplayForward()) {
@@ -20996,6 +21146,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         return false;
       }
 
+      clearTransientRpDrawingGlowOnStep();
       const tf = getRpCurrentReplayTf();
       const isMultiTf = Boolean(rpHasTimeframeData && rpLoadedCandlesByTf.size > 0 && Number.isFinite(rpReplayClockSec));
       let nextCandle = null;
@@ -21066,14 +21217,15 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         updateRpReplayControls();
         if (typeof refreshRpIndicators === 'function') refreshRpIndicators();
         if (typeof updateRpBottomMeta === 'function') updateRpBottomMeta();
-        if (typeof renderRpDrawings === 'function') renderRpDrawings();
+        if (typeof scheduleRpDrawRender === 'function') scheduleRpDrawRender();
+        if (typeof startRpViewportSyncWatch === 'function') startRpViewportSyncWatch(320);
         showToast('Replay tamamlandı.', 'info');
         return false;
       }
       updateRpReplayControls();
       if (typeof refreshRpIndicators === 'function') refreshRpIndicators();
       if (typeof updateRpBottomMeta === 'function') updateRpBottomMeta();
-      if (typeof renderRpDrawings === 'function') renderRpDrawings();
+      if (typeof scheduleRpDrawRender === 'function') scheduleRpDrawRender();
       if (typeof startRpViewportSyncWatch === 'function') startRpViewportSyncWatch(320);
       return true;
     }
@@ -21083,6 +21235,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       pauseRpReplay();
       if (!canStepRpReplayBackward()) return;
 
+      clearTransientRpDrawingGlowOnStep();
       const tf = getRpCurrentReplayTf();
       const isMultiTf = Boolean(rpHasTimeframeData && rpLoadedCandlesByTf.size > 0 && Number.isFinite(rpReplayClockSec));
 
@@ -21124,7 +21277,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       updateRpReplayControls();
       if (typeof refreshRpIndicators === 'function') refreshRpIndicators();
       if (typeof updateRpBottomMeta === 'function') updateRpBottomMeta();
-      if (typeof renderRpDrawings === 'function') renderRpDrawings();
+      if (typeof scheduleRpDrawRender === 'function') scheduleRpDrawRender();
       if (typeof startRpViewportSyncWatch === 'function') startRpViewportSyncWatch(320);
     }
 
@@ -22814,13 +22967,21 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       };
     }
 
-    function rpLogicalFromTime(timeVal) {
-      const candles = getVisibleRpCandles();
-      const barSec = getRpBarIntervalSec();
-      if (candles.length === 0 || !Number.isFinite(timeVal)) return null;
+    function getRpFullCandlesForActiveTf(activeTf) {
+      if (typeof rpHasTimeframeData !== 'undefined' && rpHasTimeframeData && typeof rpLoadedCandlesByTf !== 'undefined' && rpLoadedCandlesByTf) {
+        const normTf = typeof normalizeRpTimeframe === 'function' ? (normalizeRpTimeframe(activeTf) || activeTf) : activeTf;
+        const arr = rpLoadedCandlesByTf.get(normTf);
+        if (Array.isArray(arr) && arr.length > 0) return arr;
+      }
+      if (typeof rpLoadedCandles !== 'undefined' && Array.isArray(rpLoadedCandles) && rpLoadedCandles.length > 0) {
+        return rpLoadedCandles;
+      }
+      return null;
+    }
+
+    function rpLogicalFromTimeOnArray(candles, timeVal, activeTf, step) {
       const n = candles.length;
-      const activeTf = getRpCurrentReplayTf();
-      const step = Math.max(1, barSec || getRpTimeframePeriodSec(activeTf));
+      if (n === 0 || !Number.isFinite(timeVal)) return null;
       if (timeVal <= candles[0].time) {
         return -0.5 + (timeVal - candles[0].time) / step;
       }
@@ -22846,13 +23007,9 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       return idx + 0.5;
     }
 
-    function rpTimeFromLogical(logical) {
-      const candles = getVisibleRpCandles();
-      const barSec = getRpBarIntervalSec();
-      if (candles.length === 0 || !Number.isFinite(logical)) return null;
+    function rpTimeFromLogicalOnArray(candles, logical, activeTf, step) {
       const n = candles.length;
-      const activeTf = getRpCurrentReplayTf();
-      const step = Math.max(1, barSec || getRpTimeframePeriodSec(activeTf));
+      if (n === 0 || !Number.isFinite(logical)) return null;
       if (logical <= -0.5) {
         return candles[0].time + (logical + 0.5) * step;
       }
@@ -22867,6 +23024,61 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const t0End = getRpCandleSpanEndSec(candles, idx, activeTf, step);
       const localFrac = Math.max(0, Math.min(1, logical - (idx - 0.5)));
       return t0 + localFrac * Math.max(1, t0End - t0);
+    }
+
+    function rpLogicalFromTime(timeVal) {
+      const candles = getVisibleRpCandles();
+      const barSec = getRpBarIntervalSec();
+      if (candles.length === 0 || !Number.isFinite(timeVal)) return null;
+      const activeTf = getRpCurrentReplayTf();
+      const step = Math.max(1, barSec || getRpTimeframePeriodSec(activeTf));
+      const lastIdx = candles.length - 1;
+      const lastStart = candles[lastIdx].time;
+      const lastEnd = getRpCandleSpanEndSec(candles, lastIdx, activeTf, step);
+
+      if (timeVal >= lastEnd && typeof rpReplayActive !== 'undefined' && rpReplayActive) {
+        const full = getRpFullCandlesForActiveTf(activeTf);
+        if (full && full.length > candles.length) {
+          const anchorIdx = typeof findRpCandleIndexAtOrBeforeTime === 'function'
+            ? findRpCandleIndexAtOrBeforeTime(full, lastStart)
+            : -1;
+          if (anchorIdx >= 0 && full[anchorIdx] && full[anchorIdx].time === lastStart) {
+            const fullLogical = rpLogicalFromTimeOnArray(full, timeVal, activeTf, step);
+            if (fullLogical !== null && Number.isFinite(fullLogical)) {
+              const offsetFromAnchor = fullLogical - anchorIdx;
+              if (offsetFromAnchor >= 0) {
+                return lastIdx + offsetFromAnchor;
+              }
+            }
+          }
+        }
+      }
+      return rpLogicalFromTimeOnArray(candles, timeVal, activeTf, step);
+    }
+
+    function rpTimeFromLogical(logical) {
+      const candles = getVisibleRpCandles();
+      const barSec = getRpBarIntervalSec();
+      if (candles.length === 0 || !Number.isFinite(logical)) return null;
+      const activeTf = getRpCurrentReplayTf();
+      const step = Math.max(1, barSec || getRpTimeframePeriodSec(activeTf));
+      const lastIdx = candles.length - 1;
+      const lastStart = candles[lastIdx].time;
+
+      if (logical >= lastIdx + 0.5 && typeof rpReplayActive !== 'undefined' && rpReplayActive) {
+        const full = getRpFullCandlesForActiveTf(activeTf);
+        if (full && full.length > candles.length) {
+          const anchorIdx = typeof findRpCandleIndexAtOrBeforeTime === 'function'
+            ? findRpCandleIndexAtOrBeforeTime(full, lastStart)
+            : -1;
+          if (anchorIdx >= 0 && full[anchorIdx] && full[anchorIdx].time === lastStart) {
+            const fullLogical = anchorIdx + (logical - lastIdx);
+            const tFull = rpTimeFromLogicalOnArray(full, fullLogical, activeTf, step);
+            if (tFull !== null && Number.isFinite(tFull)) return tFull;
+          }
+        }
+      }
+      return rpTimeFromLogicalOnArray(candles, logical, activeTf, step);
     }
 
     function rpGetTimeScaleBarGeometry(timeScale) {
@@ -25489,8 +25701,14 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, wrap.clientWidth, wrap.clientHeight);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
+      ctx.setLineDash([]);
 
       if (!rpChartInstance || !rpCandlestickSeries || getVisibleRpCandles().length === 0) return;
       const plot = getRpPlotRect();
@@ -25500,9 +25718,10 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       const isLightTheme = (document.documentElement.getAttribute('data-theme') === 'light');
 
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(plot.left, plot.top, plot.width, plot.height);
-      ctx.clip();
+      try {
+        ctx.beginPath();
+        ctx.rect(plot.left, plot.top, plot.width, plot.height);
+        ctx.clip();
 
       // Indicator canvas layers (Bollinger interior fill, Session boxes, Pivot levels)
       if (Array.isArray(rpIndicators) && rpIndicators.length > 0) {
@@ -25653,24 +25872,35 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 
       if (!rpDrawPrefs || !rpDrawPrefs.hideDrawings) {
         for (const d of rpDrawings) {
+          ctx.shadowBlur = 0;
+          ctx.shadowColor = 'transparent';
+          ctx.globalAlpha = 1;
+          ctx.setLineDash([]);
           drawSingleRpShape(ctx, d, plot, d.id === rpSelectedDrawingId, isLightTheme, d.id === rpHoveredDrawingId);
         }
       }
 
       if (rpDraftDrawing && rpDraftDrawing.points && rpDraftDrawing.points.length > 0) {
+        ctx.shadowBlur = 0;
+        ctx.shadowColor = 'transparent';
+        ctx.globalAlpha = 1;
+        ctx.setLineDash([]);
         drawSingleRpShape(ctx, rpDraftDrawing, plot, false, isLightTheme, false);
       }
 
       if (rpHoverMagnetPx && rpDrawPrefs && rpDrawPrefs.magnet && rpActiveDrawTool !== 'cursor') {
         ctx.setLineDash([]);
+        ctx.shadowBlur = 0;
+        ctx.shadowColor = 'transparent';
         ctx.beginPath();
         ctx.arc(rpHoverMagnetPx.x, rpHoverMagnetPx.y, 6, 0, Math.PI * 2);
         ctx.strokeStyle = '#22D3EE';
         ctx.lineWidth = 2;
         ctx.stroke();
       }
-
-      ctx.restore();
+      } finally {
+        ctx.restore();
+      }
 
       renderRpSelectedDrawingAxisPrices(ctx, plot, wrap.clientWidth, isLightTheme);
       renderRpLockedCrosshair(ctx, plot, wrap.clientWidth, wrap.clientHeight, isLightTheme);
@@ -25723,15 +25953,18 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         clearRpLockedCrosshair();
         return;
       }
+      const showVert = options.showVert !== false;
+      const showHorz = options.showHorz !== false;
+      const suppressNative = options.suppressNative !== undefined ? Boolean(options.suppressNative) : showVert;
       rpLockedCrosshair = {
         x,
         y,
         price: Number.isFinite(price) ? price : null,
         time: Number.isFinite(time) ? time : null,
-        showVert: options.showVert !== false,
-        showHorz: options.showHorz !== false
+        showVert,
+        showHorz
       };
-      setRpNativeCrosshairSuppressed(true);
+      setRpNativeCrosshairSuppressed(suppressNative);
     }
 
     function formatRpCrosshairTime(unixSec, includeSeconds = false) {
@@ -25851,7 +26084,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         ctx.stroke();
       }
 
-      if (x >= plot.left - 2 && x <= plot.right + 2 && y >= plot.top - 2 && y <= plot.bottom + 2) {
+      if (showVert !== false && showHorz !== false && x >= plot.left - 2 && x <= plot.right + 2 && y >= plot.top - 2 && y <= plot.bottom + 2) {
         ctx.setLineDash([]);
         ctx.beginPath();
         ctx.arc(clampedX, clampedY, 3.2, 0, Math.PI * 2);
@@ -28923,7 +29156,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           return bestHit;
         };
 
-        const handleRpPriceLineDragMove = (clientY, clientX = null) => {
+        const applyRpPriceLineDragFrame = (clientY, clientX = null) => {
           if (!rpDraggingLine || !rpCandlestickSeries || !rpChartInstance) return;
           const rect = chartWrap.getBoundingClientRect();
           const plot = getRpPlotRect();
@@ -28941,7 +29174,14 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             const lockX = clientX !== null && Number.isFinite(clientX)
               ? (clientX - rect.left)
               : (rpLastPointerWrapPos ? rpLastPointerWrapPos.x : (plot ? (plot.left + plot.width / 2) : rect.width / 2));
-            setRpLockedCrosshair(lockX, py + plotTop, targetPrice, null);
+            const timeScale = rpChartInstance ? rpChartInstance.timeScale() : null;
+            const contLog = (timeScale && plot) ? rpCoordinateToContinuousLogical(timeScale, lockX - plot.left) : null;
+            const lockTime = contLog !== null ? rpTimeFromLogical(contLog) : null;
+            setRpLockedCrosshair(lockX, py + plotTop, targetPrice, lockTime, {
+              showVert: true,
+              showHorz: true,
+              suppressNative: true
+            });
             scheduleRpDrawRender();
           };
 
@@ -29085,8 +29325,35 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           }
         };
 
+        const handleRpPriceLineDragMove = (clientY, clientX = null) => {
+          if (!rpDraggingLine || !rpCandlestickSeries || !rpChartInstance) return;
+          rpLineDragPendingCoords = { clientY, clientX };
+          if (rpLineDragRafId !== null) return;
+          rpLineDragRafId = requestAnimationFrame(() => {
+            rpLineDragRafId = null;
+            const pending = rpLineDragPendingCoords;
+            rpLineDragPendingCoords = null;
+            if (!pending || !rpDraggingLine) return;
+            applyRpPriceLineDragFrame(pending.clientY, pending.clientX);
+          });
+        };
+
         const finishRpPriceLineDrag = () => {
-          if (!rpDraggingLine) return;
+          if (rpLineDragRafId !== null) {
+            cancelAnimationFrame(rpLineDragRafId);
+            rpLineDragRafId = null;
+          }
+          if (rpLineDragPendingCoords && rpDraggingLine) {
+            const pending = rpLineDragPendingCoords;
+            rpLineDragPendingCoords = null;
+            applyRpPriceLineDragFrame(pending.clientY, pending.clientX);
+          } else {
+            rpLineDragPendingCoords = null;
+          }
+          if (!rpDraggingLine) {
+            stopRpLineDrag();
+            return;
+          }
           const finishedKind = rpDraggingLine;
           stopRpLineDrag();
           const activeItem = rpOpenTrade || rpPendingOrder;
@@ -29256,21 +29523,99 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           return true;
         };
 
-        // FX Replay Tarzı Sağ Tık İşlem Paneli Açılışı (Çizim aracı seçiliyse aracı bırakıp normal harekete geçer)
-        chartWrap.addEventListener('contextmenu', (e) => {
-          if (e.target && e.target.closest(rpChartControlSelector)) {
-            return;
+        // Sağ tık evrensel iptal önceliği: çizim/drag/araç/Mumdan Başlat/açık menü/çizim seçimi varsa önce onları iptal eder; yalnızca temiz imleçte işlem menüsü açar
+        const tryCancelActiveRpActionOnRightClick = () => {
+          if (rpDraggingLine || rpLinePointerState) {
+            stopRpLineDrag();
+            return true;
           }
-          e.preventDefault();
-          e.stopPropagation();
-          if (rpDraftDrawing || rpActiveDrawTool !== 'cursor') {
+          if (rpDrawingDragState || rpDraftDrawing || rpDrawingClickCandidate) {
+            rpDrawingClickCandidate = null;
             cancelRpDrawInteraction();
             if (rpActiveDrawTool !== 'cursor') {
               setRpActiveDrawTool('cursor');
             }
             chartWrap.style.cursor = '';
+            return true;
+          }
+          if (rpActiveDrawTool !== 'cursor') {
+            cancelRpDrawInteraction();
+            setRpActiveDrawTool('cursor');
+            chartWrap.style.cursor = '';
+            return true;
+          }
+          if (rpIsPickingStart) {
+            rpIsPickingStart = false;
+            if (rpReplayActive && rpCandlestickSeries) {
+              rpCandlestickSeries.setData(getVisibleRpCandles());
+            }
+            updateRpReplayControls();
+            chartWrap.style.cursor = '';
+            scheduleRpDrawRender();
+            return true;
+          }
+          const hasOpenMenu = Boolean(
+            rpOpenFlyoutGroupId ||
+            document.getElementById('rp-draw-flyout')?.classList.contains('visible') ||
+            document.getElementById('rp-draw-clear-popover')?.classList.contains('visible') ||
+            document.getElementById('rp-trade-action-menu')?.classList.contains('visible') ||
+            document.getElementById('rp-tz-popover')?.classList.contains('visible') ||
+            document.getElementById('rp-settings-panel')?.classList.contains('visible') ||
+            document.getElementById('rp-ind-modal')?.classList.contains('visible') ||
+            document.getElementById('rp-ind-settings-modal')?.classList.contains('visible') ||
+            document.getElementById('rp-tf-quick-modal')?.classList.contains('visible') ||
+            document.getElementById('rp-draw-settings-modal')?.classList.contains('visible') ||
+            document.getElementById('rp-draw-text-modal')?.classList.contains('visible') ||
+            document.getElementById('rp-ctx-trade-panel')?.classList.contains('visible')
+          );
+          if (hasOpenMenu) {
+            closeRpDrawFlyout();
+            closeRpClearPopover();
+            closeRpTradeActionMenu();
+            closeRpTzPopover();
+            closeRpSettingsPanel();
+            closeRpIndModal();
+            closeRpIndSettingsModal();
+            closeRpTfQuickModal();
+            closeRpDrawSettingsModal();
+            closeRpDrawTextModal();
+            closeRpContextPanel();
+            return true;
+          }
+          if (rpSelectedDrawingId) {
+            if (rpHoverClearTimer) {
+              clearTimeout(rpHoverClearTimer);
+              rpHoverClearTimer = null;
+            }
+            rpSelectedDrawingId = null;
+            rpHoveredDrawingId = null;
+            rpHoverMagnetPx = null;
+            clearRpLockedCrosshair(true);
+            chartWrap.classList.remove('rp-drawing-hover', 'rp-drawing-grabbing');
+            chartWrap.style.removeProperty('--rp-draw-cursor');
+            chartWrap.style.cursor = '';
+            syncRpDrawPropsBar();
+            scheduleRpDrawRender();
+            return true;
+          }
+          return false;
+        };
+
+        const rpContextTargetEl = document.getElementById('rp-chart-layout') || chartWrap;
+        rpContextTargetEl.addEventListener('contextmenu', (e) => {
+          if (e.target && e.target.closest('input, textarea, select, [contenteditable="true"]')) {
             return;
           }
+          if (tryCancelActiveRpActionOnRightClick()) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          if (!chartWrap.contains(e.target) || (e.target && e.target.closest(rpChartControlSelector))) {
+            return;
+          }
+          e.preventDefault();
+          e.stopPropagation();
           if (rpOpenTrade || rpPendingOrder) {
             openRpTradeActionMenu(e.clientX, e.clientY);
           } else {
@@ -29957,6 +30302,11 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           if (e.target && e.target.closest(rpChartControlSelector)) {
             chartWrap.style.cursor = '';
             chartWrap.classList.remove('rp-line-hover', 'rp-drawing-hover');
+            if (!rpDraggingLine && !rpDrawingDragState && (rpLockedCrosshair || rpHoverMagnetPx || rpNativeCrosshairHidden)) {
+              rpHoverMagnetPx = null;
+              clearRpLockedCrosshair(true);
+              scheduleRpDrawRender();
+            }
             clearRpHoverImmediately();
             return;
           }
@@ -30103,6 +30453,28 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           if (rpChartInstance && document.getElementById('sec-chart')?.classList.contains('active')) {
             startRpViewportSyncWatch(600);
           }
+        });
+
+        const releaseTransientRpChartLocks = () => {
+          if (rpDraggingLine || rpLinePointerState) stopRpLineDrag();
+          rpDrawingClickCandidate = null;
+          if (rpDrawingDragState) {
+            rpDrawingDragState = null;
+            chartWrap.classList.remove('rp-drawing-grabbing');
+            chartWrap.style.removeProperty('--rp-draw-cursor');
+            if (rpChartInstance) rpChartInstance.applyOptions({ handleScroll: true, handleScale: true });
+          }
+          if (rpReplayBarDragState && typeof stopRpReplayBarDrag === 'function') stopRpReplayBarDrag();
+          if (rpCtxPanelDragState && typeof stopRpCtxPanelDrag === 'function') stopRpCtxPanelDrag();
+          rpFavBarDragState = null;
+          rpHoverMagnetPx = null;
+          clearRpLockedCrosshair(true);
+          setRpNativeCrosshairSuppressed(false);
+          clearRpHoverImmediately();
+        };
+        window.addEventListener('blur', releaseTransientRpChartLocks);
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) releaseTransientRpChartLocks();
         });
       }
     }
