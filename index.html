@@ -7111,6 +7111,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
                       <span class="upload-scan-text" id="tradeScanStatusText"></span>
                     </div>
                     <div class="upload-scan-actions">
+                      <button type="button" class="upload-scan-action-btn" id="tradeScanConnectBtn" style="display: none;">Sunucu Bağla</button>
                       <button type="button" class="upload-scan-action-btn retry" id="tradeScanRetryBtn" style="display: none;">Tekrar Dene</button>
                       <button type="button" class="upload-scan-action-btn" id="tradeScanOpenBtn" style="display: none;">Düzenle / Kaydet</button>
                     </div>
@@ -7535,6 +7536,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
                       <span class="upload-scan-text" id="backtestScanStatusText"></span>
                     </div>
                     <div class="upload-scan-actions">
+                      <button type="button" class="upload-scan-action-btn" id="backtestScanConnectBtn" style="display: none;">Sunucu Bağla</button>
                       <button type="button" class="upload-scan-action-btn retry" id="backtestScanRetryBtn" style="display: none;">Tekrar Dene</button>
                       <button type="button" class="upload-scan-action-btn" id="backtestScanOpenBtn" style="display: none;">Düzenle / Kaydet</button>
                     </div>
@@ -8619,6 +8621,23 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
                 </svg>
                 Yerel Fotoğrafları Buluta Aktar
               </button>
+            </div>
+
+            <div style="padding: 16px 18px; border-radius: var(--radius-md); background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.22); margin-bottom: 20px;">
+              <h4 style="font-size: 0.92rem; font-weight: 800; color: var(--color-neon-cyan); margin-bottom: 6px;">AI Görsel Analiz Sunucusu (Statik Site Bağlantısı)</h4>
+              <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5;">
+                GitHub Pages gibi statik sitelerde otomatik görsel okuma için aktif bir Prop Journal API sunucusu adresi gerekir (uygulama üzerinden açtığınızda gerekmez).
+              </p>
+              <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                <input type="url" id="settingRemoteApiBaseInput" class="input-glass" style="flex: 1 1 280px;" placeholder="https://ais-pre-...run.app veya http://localhost:3000" autocomplete="off">
+                <button type="button" class="btn-primary" id="testAndSaveRemoteApiBtn" style="padding: 10px 16px;">
+                  Bağlan &amp; Test Et
+                </button>
+                <button type="button" class="btn-primary" id="resetRemoteApiBtn" style="padding: 10px 14px; background: rgba(255,255,255,0.08);">
+                  Varsayılana Sıfırla
+                </button>
+              </div>
+              <div id="remoteApiStatusText" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 8px; line-height: 1.4;"></div>
             </div>
 
             <div style="padding: 18px; border-radius: var(--radius-md); background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25);">
@@ -14062,7 +14081,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       isAnalyzingTradeImage = Boolean(locked);
       if (tradeDropzone) tradeDropzone.classList.toggle('analyzing', isAnalyzingTradeImage);
       if (backtestDropzone) backtestDropzone.classList.toggle('analyzing', isAnalyzingTradeImage);
-      ['tradeScanRetryBtn', 'backtestScanRetryBtn', 'tradeScanOpenBtn', 'backtestScanOpenBtn', 'tradeScanRetryModalBtn'].forEach((id) => {
+      ['tradeScanRetryBtn', 'backtestScanRetryBtn', 'tradeScanOpenBtn', 'backtestScanOpenBtn', 'tradeScanConnectBtn', 'backtestScanConnectBtn', 'tradeScanRetryModalBtn'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.disabled = isAnalyzingTradeImage;
       });
@@ -14095,6 +14114,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             text: document.getElementById('backtestScanStatusText'),
             btn: document.getElementById('backtestScanOpenBtn'),
             retryBtn: document.getElementById('backtestScanRetryBtn'),
+            connectBtn: document.getElementById('backtestScanConnectBtn'),
             calcCtrl: backtestCalcCtrl,
             form: backtestTradeForm,
             balanceKey: 'backtestAccountBalance'
@@ -14105,6 +14125,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             text: document.getElementById('tradeScanStatusText'),
             btn: document.getElementById('tradeScanOpenBtn'),
             retryBtn: document.getElementById('tradeScanRetryBtn'),
+            connectBtn: document.getElementById('tradeScanConnectBtn'),
             calcCtrl: journalCalcCtrl,
             form: tradeForm,
             balanceKey: 'mainAccountBalance'
@@ -14124,6 +14145,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
       if (ui.text) ui.text.textContent = '';
       if (ui.btn) ui.btn.style.display = 'none';
+      if (ui.connectBtn) ui.connectBtn.style.display = 'none';
       if (ui.retryBtn) {
         ui.retryBtn.style.display = 'none';
         ui.retryBtn.textContent = 'Tekrar Dene';
@@ -14150,7 +14172,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
     }
 
-    function setTradeScanBarState(mode, stateClass, message, showActionBtn = false, actionLabel = 'Düzenle / Kaydet', showRetryBtn = false, retryLabel = 'Tekrar Dene') {
+    function setTradeScanBarState(mode, stateClass, message, showActionBtn = false, actionLabel = 'Düzenle / Kaydet', showRetryBtn = false, retryLabel = 'Tekrar Dene', showConnectBtn = false) {
       const ui = getScanElementsForMode(mode);
       if (!ui.bar) return;
       ui.bar.className = `upload-scan-bar visible ${stateClass}`;
@@ -14158,6 +14180,9 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       if (ui.btn) {
         ui.btn.style.display = showActionBtn ? 'inline-flex' : 'none';
         ui.btn.textContent = actionLabel;
+      }
+      if (ui.connectBtn) {
+        ui.connectBtn.style.display = showConnectBtn ? 'inline-flex' : 'none';
       }
       if (ui.retryBtn) {
         ui.retryBtn.style.display = showRetryBtn ? 'inline-flex' : 'none';
@@ -14924,7 +14949,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
     }
 
     const STORAGE_KEY_REMOTE_API_BASE = 'pj_remote_api_base';
-    const DEFAULT_REMOTE_API_ORIGIN = 'https://ais-pre-7nmsypsuz5czxroxqdftrk-812604310089.europe-west2.run.app';
+    const DEFAULT_REMOTE_API_ORIGIN = 'https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app';
 
     function normalizeApiOrigin(rawUrl) {
       if (typeof rawUrl !== 'string') return '';
@@ -14952,42 +14977,178 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       } catch (_) {}
     })();
 
-    function isStaticHostingEnvironment() {
-      const host = (window.location.hostname || '').toLowerCase();
-      if (window.location.protocol === 'file:') return true;
+    function isStaticHostingEnvironment(loc = window.location) {
+      const host = (loc?.hostname || '').toLowerCase();
+      if (loc?.protocol === 'file:') return true;
       return /(?:^|\.)(?:github\.io|gitlab\.io|pages\.dev|netlify\.app|vercel\.app|surge\.sh)$/i.test(host);
     }
 
-    function resolveAnalyzeTradeImageEndpoints() {
+    function isKnownStaticOnlyHost(loc = window.location) {
+      const host = (loc?.hostname || '').toLowerCase();
+      if (loc?.protocol === 'file:') return true;
+      return /(?:^|\.)(?:github\.io|gitlab\.io|pages\.dev|surge\.sh)$/i.test(host);
+    }
+
+    function resolveAnalyzeTradeImageEndpoints(options = {}) {
+      const loc = options.location || window.location;
+      const storedRaw = options.storedOrigin !== undefined
+        ? options.storedOrigin
+        : (() => {
+            try {
+              return localStorage.getItem(STORAGE_KEY_REMOTE_API_BASE) || '';
+            } catch (_) {
+              return '';
+            }
+          })();
+      const defaultRaw = options.defaultOrigin !== undefined ? options.defaultOrigin : DEFAULT_REMOTE_API_ORIGIN;
       const endpoints = [];
       const pushUnique = (url) => {
         if (url && !endpoints.includes(url)) endpoints.push(url);
       };
 
-      const staticHost = isStaticHostingEnvironment();
+      const staticHost = isStaticHostingEnvironment(loc);
+      const staticOnlyHost = isKnownStaticOnlyHost(loc);
       if (!staticHost) {
         pushUnique('/api/analyze-trade-image');
       }
 
-      let storedOrigin = '';
-      try {
-        storedOrigin = normalizeApiOrigin(localStorage.getItem(STORAGE_KEY_REMOTE_API_BASE) || '');
-      } catch (_) {}
-      if (storedOrigin && storedOrigin !== window.location.origin) {
+      const storedOrigin = normalizeApiOrigin(storedRaw);
+      if (storedOrigin && storedOrigin !== loc?.origin) {
         pushUnique(`${storedOrigin}/api/analyze-trade-image`);
       }
 
-      const defaultRemote = normalizeApiOrigin(DEFAULT_REMOTE_API_ORIGIN);
-      if (defaultRemote && defaultRemote !== window.location.origin) {
-        pushUnique(`${defaultRemote}/api/analyze-trade-image`);
-      }
-
       if (staticHost) {
-        pushUnique('/api/analyze-trade-image');
+        const defaultRemote = normalizeApiOrigin(defaultRaw);
+        if (defaultRemote && defaultRemote !== loc?.origin) {
+          pushUnique(`${defaultRemote}/api/analyze-trade-image`);
+        }
+        if (!staticOnlyHost) {
+          pushUnique('/api/analyze-trade-image');
+        }
       }
 
       return endpoints;
     }
+
+    function classifyAnalyzeHttpResponse(status, contentType, payload) {
+      const isJson = typeof contentType === 'string' && contentType.toLowerCase().includes('application/json');
+      if (status >= 200 && status < 300 && isJson && payload && payload.extracted) {
+        return { kind: 'success', retryNext: false };
+      }
+      if (!isJson) {
+        return { kind: 'non_json_endpoint', retryNext: true };
+      }
+      return {
+        kind: 'api_json_error',
+        retryNext: false,
+        message: (payload && typeof payload.error === 'string' && payload.error)
+          ? payload.error
+          : 'Görsel otomatik okunamadı. Tekrar deneyebilir veya bilgileri elle girebilirsiniz.',
+        isTimeout: status === 408 || status === 504
+      };
+    }
+
+    function syncRemoteApiSettingsUI(statusMessage = '', statusKind = 'muted') {
+      const inputEl = document.getElementById('settingRemoteApiBaseInput');
+      const statusEl = document.getElementById('remoteApiStatusText');
+      let stored = '';
+      try {
+        stored = normalizeApiOrigin(localStorage.getItem(STORAGE_KEY_REMOTE_API_BASE) || '');
+      } catch (_) {}
+      if (inputEl) {
+        inputEl.value = stored || DEFAULT_REMOTE_API_ORIGIN;
+      }
+      if (statusEl) {
+        if (statusMessage) {
+          statusEl.textContent = statusMessage;
+          statusEl.style.color = statusKind === 'ok'
+            ? 'var(--color-neon-green)'
+            : (statusKind === 'error' ? 'var(--color-danger)' : (statusKind === 'warn' ? '#FBBF24' : 'var(--text-muted)'));
+        } else if (stored) {
+          statusEl.textContent = `Aktif özel sunucu: ${stored}`;
+          statusEl.style.color = 'var(--color-neon-cyan)';
+        } else if (isStaticHostingEnvironment()) {
+          statusEl.textContent = `Statik site modu — varsayılan uzak sunucu: ${DEFAULT_REMOTE_API_ORIGIN}`;
+          statusEl.style.color = 'var(--text-muted)';
+        } else {
+          statusEl.textContent = `Yerleşik sunucu aktif (${window.location.origin}).`;
+          statusEl.style.color = 'var(--color-neon-green)';
+        }
+      }
+    }
+
+    function openRemoteApiSettingsPanel() {
+      if (typeof window.switchTab === 'function') {
+        window.switchTab('settings');
+      }
+      syncRemoteApiSettingsUI();
+      setTimeout(() => {
+        const inputEl = document.getElementById('settingRemoteApiBaseInput');
+        if (inputEl) {
+          inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          inputEl.focus();
+          if (typeof inputEl.select === 'function') inputEl.select();
+        }
+      }, 60);
+    }
+
+    async function testAndSaveRemoteApiBase() {
+      const inputEl = document.getElementById('settingRemoteApiBaseInput');
+      const btn = document.getElementById('testAndSaveRemoteApiBtn');
+      const raw = inputEl ? inputEl.value : '';
+      const origin = normalizeApiOrigin(raw);
+      if (!origin) {
+        syncRemoteApiSettingsUI('Geçerli bir http:// veya https:// sunucu adresi girin.', 'error');
+        showToast('Geçerli bir sunucu adresi girin.', 'error');
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      syncRemoteApiSettingsUI(`${origin}/api/health kontrol ediliyor...`, 'muted');
+      const ctrl = new AbortController();
+      const tid = setTimeout(() => ctrl.abort(), 7000);
+      try {
+        const res = await fetch(`${origin}/api/health`, { method: 'GET', signal: ctrl.signal });
+        const ct = res.headers.get('content-type') || '';
+        if (!res.ok || !ct.includes('application/json')) {
+          syncRemoteApiSettingsUI(`Sunucu yanıt verdi ama geçerli API bulunamadı (${res.status}). Yayınlanmış AI Studio veya Node sunucu URL'si girin.`, 'error');
+          showToast('Girilen adreste aktif analiz API’si bulunamadı.', 'error');
+          return;
+        }
+        const data = await res.json().catch(() => null);
+        if (!data || !data.ok) {
+          syncRemoteApiSettingsUI('Sunucu sağlık kontrolü beklenen yanıtı vermedi.', 'error');
+          return;
+        }
+        localStorage.setItem(STORAGE_KEY_REMOTE_API_BASE, origin);
+        if (data.aiConfigured === false) {
+          syncRemoteApiSettingsUI(`Sunucu bağlandı (${origin}), ancak sunucuda GEMINI_API_KEY tanımlı değil.`, 'warn');
+          showToast('Sunucu bağlandı ancak API anahtarı yapılandırılmamış.', 'warning');
+        } else {
+          syncRemoteApiSettingsUI(`Bağlantı başarılı ve kaydedildi: ${origin}`, 'ok');
+          showToast('Analiz sunucusu başarıyla bağlandı.', 'success');
+        }
+      } catch (err) {
+        const msg = err && err.name === 'AbortError'
+          ? 'Sunucu 7 saniyede yanıt vermedi (zaman aşımı).'
+          : 'Sunucuya erişilemedi (CORS, ağ hatası veya adres kapalı).';
+        syncRemoteApiSettingsUI(msg, 'error');
+        showToast(msg, 'error');
+      } finally {
+        clearTimeout(tid);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    syncRemoteApiSettingsUI();
+    document.getElementById('testAndSaveRemoteApiBtn')?.addEventListener('click', testAndSaveRemoteApiBase);
+    document.getElementById('resetRemoteApiBtn')?.addEventListener('click', () => {
+      try {
+        localStorage.removeItem(STORAGE_KEY_REMOTE_API_BASE);
+      } catch (_) {}
+      syncRemoteApiSettingsUI('Özel sunucu temizlendi; varsayılan bağlantı kullanılacak.', 'muted');
+      showToast('Varsayılan sunucu ayarına dönüldü.', 'info');
+    });
 
     async function analyzeTradeImageAndPopulate(mode, scanCandidate) {
       if (!scanCandidate || !scanCandidate.dataUrl) return;
@@ -14998,14 +15159,14 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 
       setTradeAnalysisLock(true);
       const CLIENT_ANALYZE_TIMEOUT_MS = 38000;
-      const controller = new AbortController();
-      controller.__cancelledByUser = false;
-      activeTradeScanControllers[mode] = controller;
-      const timeoutId = setTimeout(() => controller.abort(), CLIENT_ANALYZE_TIMEOUT_MS);
+      const startedAt = Date.now();
+      const userController = new AbortController();
+      userController.__cancelledByUser = false;
+      activeTradeScanControllers[mode] = userController;
 
       try {
         lastTradeScanCandidates[mode] = scanCandidate;
-        setTradeScanBarState(mode, 'scanning', 'Grafik görseli taranıyor, işlem bilgileri okunuyor...', false, 'Düzenle / Kaydet', false);
+        setTradeScanBarState(mode, 'scanning', 'Grafik görseli taranıyor, işlem bilgileri okunuyor...', false, 'Düzenle / Kaydet', false, 'Tekrar Dene', false);
 
         const endpoints = resolveAnalyzeTradeImageEndpoints();
         const requestBody = JSON.stringify({
@@ -15016,27 +15177,42 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 
         let lastErrorMessage = '';
         let isNetworkOrTimeout = false;
-        let sawMissingServerEndpoint = false;
+        let sawMissingServerEndpoint = endpoints.length === 0;
         let sawJsonApiError = false;
 
         for (let i = 0; i < endpoints.length; i++) {
+          if (userController.signal.aborted) return;
           const endpointUrl = endpoints[i];
           const hasNext = i < endpoints.length - 1;
+          const remainingMs = CLIENT_ANALYZE_TIMEOUT_MS - (Date.now() - startedAt);
+          if (remainingMs <= 1000) {
+            isNetworkOrTimeout = true;
+            lastErrorMessage = 'Görsel analizi 38 saniyede tamamlanamadı. Tekrar deneyebilir veya bilgileri elle girebilirsiniz.';
+            break;
+          }
+
+          const attemptTimeoutMs = hasNext ? Math.min(12000, remainingMs) : remainingMs;
+          const attemptController = new AbortController();
+          const onUserAbort = () => attemptController.abort(userController.signal.reason);
+          userController.signal.addEventListener('abort', onUserAbort, { once: true });
+          const attemptTimer = setTimeout(() => attemptController.abort(new Error('EndpointTimeout')), attemptTimeoutMs);
+
           try {
             const response = await fetch(endpointUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              signal: controller.signal,
+              signal: attemptController.signal,
               body: requestBody
             });
 
             const contentType = response.headers.get('content-type') || '';
-            const isJson = contentType.includes('application/json');
+            const isJson = contentType.toLowerCase().includes('application/json');
             const payload = isJson ? await response.json().catch(() => ({})) : {};
 
-            if (controller.__cancelledByUser) return;
+            if (userController.__cancelledByUser) return;
 
-            if (response.ok && payload && payload.extracted) {
+            const verdict = classifyAnalyzeHttpResponse(response.status, contentType, payload);
+            if (verdict.kind === 'success') {
               const { extracted } = payload;
               const applyMeta = applyExtractedTradeToForm(mode, extracted) || {};
               const ui = getScanElementsForMode(mode);
@@ -15089,51 +15265,59 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
               return;
             }
 
-            if (!isJson && (response.status === 404 || response.status === 405)) {
+            if (verdict.kind === 'non_json_endpoint') {
               sawMissingServerEndpoint = true;
               if (hasNext) continue;
               lastErrorMessage = isStaticHostingEnvironment()
-                ? 'Statik GitHub Pages ortamında aktif analiz sunucusu bağlı değil. Görsel eklendi; işlem alanlarını formdan veya buradan elle doldurup kaydedebilirsiniz.'
+                ? 'Statik sitede (GitHub Pages) aktif analiz sunucusu bağlı değil. "Sunucu Bağla" ile aktif backend adresi tanımlayabilir veya bilgileri elle doldurabilirsiniz.'
                 : 'Bu yayın ortamında görsel analiz sunucusu bulunmuyor; alanları elle tamamlayıp kaydedebilirsiniz.';
               break;
             }
 
             sawJsonApiError = true;
-            lastErrorMessage = payload?.error || 'Görsel otomatik okunamadı. Tekrar deneyebilir veya bilgileri elle girebilirsiniz.';
-            isNetworkOrTimeout = response.status === 504 || response.status === 408;
+            lastErrorMessage = verdict.message;
+            isNetworkOrTimeout = Boolean(verdict.isTimeout);
             break;
           } catch (err) {
-            if (controller.__cancelledByUser) return;
+            if (userController.__cancelledByUser) return;
             if (err && err.name === 'AbortError') {
+              if (hasNext) {
+                sawMissingServerEndpoint = true;
+                continue;
+              }
               sawJsonApiError = true;
               isNetworkOrTimeout = true;
               lastErrorMessage = 'Görsel analizi 38 saniyede tamamlanamadı. Tekrar deneyebilir veya bilgileri elle girebilirsiniz.';
               break;
             }
+            sawMissingServerEndpoint = true;
             if (hasNext) {
-              sawMissingServerEndpoint = true;
               continue;
             }
             isNetworkOrTimeout = true;
             lastErrorMessage = isStaticHostingEnvironment()
-              ? 'Statik yayın ortamından görsel analiz sunucusuna ulaşılamadı. Görsel eklendi; bilgileri formdan elle tamamlayıp kaydedebilirsiniz.'
+              ? 'Statik yayın ortamından görsel analiz sunucusuna ulaşılamadı. "Sunucu Bağla" ile aktif sunucu bağlayabilir veya bilgileri elle tamamlayabilirsiniz.'
               : 'Görsel analiz sunucusuna ulaşılamadı. Tekrar deneyebilir veya bilgileri elle düzenleyebilirsiniz.';
+          } finally {
+            clearTimeout(attemptTimer);
+            userController.signal.removeEventListener('abort', onUserAbort);
           }
         }
 
-        if (controller.__cancelledByUser) return;
+        if (userController.__cancelledByUser) return;
 
-        const isStaticNoServer = sawMissingServerEndpoint && !sawJsonApiError;
+        const isStaticNoServer = sawMissingServerEndpoint && !sawJsonApiError && isStaticHostingEnvironment();
         if (isStaticNoServer) {
           const staticMsg = lastErrorMessage || 'Statik yayın ortamında aktif analiz sunucusu bağlı değil; görsel eklendi, alanları elle doldurup kaydedebilirsiniz.';
           setTradeScanBarState(
             mode,
             'warn',
-            'Görsel eklendi — statik sitede otomatik okuma için analiz sunucusu bağlı değil (bilgileri elle girebilirsiniz).',
+            'Görsel eklendi — statik sitede otomatik okuma için analiz sunucusu bağlı değil (Sunucu Bağla veya bilgileri elle girin).',
             true,
             'Modalda Doldur',
             Boolean(lastTradeScanCandidates[mode]),
-            'Tekrar Dene'
+            'Tekrar Dene',
+            true
           );
           const emptyManualFields = ['pair', 'entry', 'exit', 'sl', 'pnl'];
           activeTradeScanSession = {
@@ -15148,7 +15332,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             apiError: staticMsg,
             warnings: {}
           };
-          showToast('Görsel eklendi. Statik ortamda otomatik okuma için sunucu bağlı olmadığından alanları elle girebilirsiniz.', 'warning');
+          showToast('Görsel eklendi. Statik ortamda otomatik okuma için Ayarlar’dan analiz sunucusu bağlayabilir veya alanları elle doldurabilirsiniz.', 'warning');
           return;
         }
 
@@ -15159,7 +15343,8 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           true,
           'Elle Tamamla',
           Boolean(lastTradeScanCandidates[mode]),
-          'Tekrar Dene'
+          'Tekrar Dene',
+          isStaticHostingEnvironment()
         );
         const failFields = ['pair', 'direction', 'datetime', 'timeframe', 'entry', 'exit', 'sl', 'pnl'];
         activeTradeScanSession = {
@@ -15176,13 +15361,24 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         showToast(lastErrorMessage || 'Görsel analiz edilemedi.', isNetworkOrTimeout ? 'warning' : 'error');
         openTradeScanReviewModal(activeTradeScanSession);
       } finally {
-        clearTimeout(timeoutId);
-        if (activeTradeScanControllers[mode] === controller) {
+        if (activeTradeScanControllers[mode] === userController) {
           activeTradeScanControllers[mode] = null;
         }
         setTradeAnalysisLock(false);
       }
     }
+
+    document.getElementById('tradeScanConnectBtn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openRemoteApiSettingsPanel();
+    });
+
+    document.getElementById('backtestScanConnectBtn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openRemoteApiSettingsPanel();
+    });
 
     document.getElementById('tradeScanRetryBtn')?.addEventListener('click', (e) => {
       e.preventDefault();

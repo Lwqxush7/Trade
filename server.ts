@@ -140,6 +140,12 @@ export interface RunFallbackOptions {
   parentSignal?: AbortSignal;
 }
 
+export interface AttemptDiagnostic {
+  model: string;
+  status: number;
+  statusText: string;
+}
+
 export async function runWithModelFallback<T>(
   invokeFn: (attempt: ModelAttempt, signal?: AbortSignal) => Promise<T>,
   attempts: readonly ModelAttempt[] = MODEL_ATTEMPTS,
@@ -147,17 +153,29 @@ export async function runWithModelFallback<T>(
   options: RunFallbackOptions = {}
 ): Promise<{ result: T; modelUsed: string; attemptCount: number }> {
   let lastError: unknown = null;
+  const attemptDiagnostics: AttemptDiagnostic[] = [];
   const totalBudgetMs = options.totalBudgetMs ?? ANALYZE_SERVER_BUDGET_MS;
   const startedAt = Date.now();
 
+  const attachDiagnostics = (err: unknown): unknown => {
+    if (err && typeof err === 'object') {
+      try {
+        (err as { attemptDiagnostics?: AttemptDiagnostic[] }).attemptDiagnostics = attemptDiagnostics;
+      } catch {
+        // Read-only error object
+      }
+    }
+    return err;
+  };
+
   for (let i = 0; i < attempts.length; i++) {
     if (options.parentSignal?.aborted) {
-      throw Object.assign(new Error('Client aborted request (ABORT)'), { status: 499 });
+      throw attachDiagnostics(Object.assign(new Error('Client aborted request (ABORT)'), { status: 499 }));
     }
     const elapsedMs = Date.now() - startedAt;
     const remainingBudgetMs = totalBudgetMs - elapsedMs;
     if (remainingBudgetMs <= 500) {
-      throw (
+      throw attachDiagnostics(
         lastError ||
         Object.assign(new Error('Server analysis deadline exceeded (TIMEOUT)'), { status: 504 })
       );
@@ -173,13 +191,16 @@ export async function runWithModelFallback<T>(
 
     const remainingAfterDelayMs = totalBudgetMs - (Date.now() - startedAt);
     if (remainingAfterDelayMs <= 400) {
-      throw (
+      throw attachDiagnostics(
         lastError ||
         Object.assign(new Error('Server analysis deadline exceeded (TIMEOUT)'), { status: 504 })
       );
     }
 
-    const attemptTimeoutMs = Math.min(attempt.timeoutMs ?? remainingAfterDelayMs, remainingAfterDelayMs);
+    const isLastAttempt = i === attempts.length - 1;
+    const attemptTimeoutMs = isLastAttempt
+      ? remainingAfterDelayMs
+      : Math.min(attempt.timeoutMs ?? remainingAfterDelayMs, remainingAfterDelayMs);
     const attemptController = new AbortController();
     let onParentAbort: (() => void) | null = null;
     if (options.parentSignal) {
@@ -220,6 +241,11 @@ export async function runWithModelFallback<T>(
       lastError = err;
       const canFallthrough = isFallthroughGeminiError(err);
       const info = parseGeminiErrorInfo(err);
+      attemptDiagnostics.push({
+        model: attempt.model,
+        status: info.status,
+        statusText: info.statusText || info.message.slice(0, 80),
+      });
       const timeLeft = totalBudgetMs - (Date.now() - startedAt);
       if (canFallthrough && !options.parentSignal?.aborted && timeLeft > 1200 && i < attempts.length - 1) {
         console.warn(
@@ -227,7 +253,7 @@ export async function runWithModelFallback<T>(
         );
         continue;
       }
-      throw err;
+      throw attachDiagnostics(err);
     } finally {
       if (timer) clearTimeout(timer);
       if (options.parentSignal && onParentAbort) {
@@ -235,7 +261,7 @@ export async function runWithModelFallback<T>(
       }
     }
   }
-  throw lastError;
+  throw attachDiagnostics(lastError);
 }
 
 const VALID_TIMEFRAMES = new Set([
@@ -653,6 +679,9 @@ async function startServer() {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.headers['access-control-request-private-network'] === 'true') {
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    }
     res.setHeader('Access-Control-Max-Age', '86400');
     if (req.method === 'OPTIONS') {
       return res.sendStatus(204);
@@ -662,7 +691,11 @@ async function startServer() {
   app.use(express.json({ limit: '14mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, service: 'prop-journal-api' });
+    res.json({
+      ok: true,
+      service: 'prop-journal-api',
+      aiConfigured: Boolean(process.env.GEMINI_API_KEY),
+    });
   });
 
   app.post('/api/analyze-trade-image', async (req: Request, res: Response) => {
@@ -858,10 +891,14 @@ async function startServer() {
       }
       const info = parseGeminiErrorInfo(err);
       const friendly = formatFriendlyGeminiError(err);
-      console.error(`[analyze-trade-image error] (${info.status} ${info.statusText}):`, info.message);
+      const attempts = Array.isArray((err as { attemptDiagnostics?: AttemptDiagnostic[] })?.attemptDiagnostics)
+        ? (err as { attemptDiagnostics?: AttemptDiagnostic[] }).attemptDiagnostics
+        : undefined;
+      console.error(`[analyze-trade-image error] (${info.status} ${info.statusText}):`, info.message, attempts || '');
       return res.status(friendly.status).json({
         error: friendly.error,
         retryable: isTransientGeminiError(err),
+        attempts,
       });
     } finally {
       res.off('close', onResClose);

@@ -340,6 +340,105 @@ test('reconcileExtractedExitPrice overrides hallucinated SL/Loss when lastPrice 
   assert.equal(longFixed.result, 'Win');
 });
 
+test('runWithModelFallback grants final attempt full remaining budget and records attemptDiagnostics on failure', async () => {
+  const noopSleep = async () => {};
+  const attempts = [
+    { model: 'gemini-4-hydrogen', thinkingLevel: null, delayMs: 0, timeoutMs: 25 },
+    { model: 'gemini-3.1-flash-lite', thinkingLevel: null, delayMs: 0, timeoutMs: 25 },
+  ];
 
+  // Final attempt takes 70ms (> its 25ms timeoutMs hint) and succeeds within 1500ms totalBudgetMs
+  const okOut = await runWithModelFallback(
+    async (attempt) => {
+      if (attempt.model === 'gemini-4-hydrogen') {
+        throw Object.assign(new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}'), { status: 503 });
+      }
+      await new Promise((r) => setTimeout(r, 70));
+      return { text: '{"pair":"NAS100"}' };
+    },
+    attempts,
+    noopSleep,
+    { totalBudgetMs: 1500 }
+  );
+  assert.equal(okOut.modelUsed, 'gemini-3.1-flash-lite');
 
+  // When all attempts fail, attemptDiagnostics captures each model status cleanly
+  let caught: unknown = null;
+  try {
+    await runWithModelFallback(
+      async () => {
+        throw Object.assign(new Error('{"error":{"code":503,"status":"UNAVAILABLE"}}'), { status: 503 });
+      },
+      attempts,
+      noopSleep,
+      { totalBudgetMs: 1500 }
+    );
+  } catch (e) {
+    caught = e;
+  }
+  const diags = (caught as { attemptDiagnostics?: Array<{ model: string; status: number }> })?.attemptDiagnostics;
+  assert.equal(Array.isArray(diags), true);
+  assert.deepEqual(
+    diags?.map((d) => `${d.model}:${d.status}`),
+    ['gemini-4-hydrogen:503', 'gemini-3.1-flash-lite:503']
+  );
+});
 
+test('index.html remote endpoint resolver and HTTP response classifier handle github.io static hosting correctly', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const startIdx = html.indexOf('const STORAGE_KEY_REMOTE_API_BASE =');
+  const endIdx = html.indexOf('function syncRemoteApiSettingsUI(');
+  assert.equal(startIdx > 0 && endIdx > startIdx, true);
+
+  const snippet = html.slice(startIdx, endIdx);
+  const windowStub = { location: { hostname: 'lwqxush7.github.io', protocol: 'https:', origin: 'https://lwqxush7.github.io', search: '' } };
+  const localStorageStub = { getItem: () => '', setItem: () => {} };
+  const factory = new Function(
+    'window',
+    'localStorage',
+    `${snippet}; return { DEFAULT_REMOTE_API_ORIGIN, normalizeApiOrigin, isStaticHostingEnvironment, isKnownStaticOnlyHost, resolveAnalyzeTradeImageEndpoints, classifyAnalyzeHttpResponse };`
+  );
+  const helpers = factory(windowStub, localStorageStub);
+
+  assert.equal(helpers.DEFAULT_REMOTE_API_ORIGIN, 'https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app');
+  assert.equal(helpers.isStaticHostingEnvironment({ hostname: 'lwqxush7.github.io', protocol: 'https:' }), true);
+  assert.equal(helpers.isKnownStaticOnlyHost({ hostname: 'lwqxush7.github.io', protocol: 'https:' }), true);
+  assert.equal(helpers.isStaticHostingEnvironment({ hostname: 'localhost', protocol: 'http:' }), false);
+
+  // On GitHub Pages without custom storedOrigin, only the updated Cloud Run URL is queried (no broken /api fallback on github.io)
+  assert.deepEqual(
+    helpers.resolveAnalyzeTradeImageEndpoints({
+      location: { hostname: 'lwqxush7.github.io', protocol: 'https:', origin: 'https://lwqxush7.github.io' },
+      storedOrigin: '',
+    }),
+    ['https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app/api/analyze-trade-image']
+  );
+
+  // Custom storedOrigin takes priority ahead of default Cloud Run URL
+  assert.deepEqual(
+    helpers.resolveAnalyzeTradeImageEndpoints({
+      location: { hostname: 'lwqxush7.github.io', protocol: 'https:', origin: 'https://lwqxush7.github.io' },
+      storedOrigin: 'https://my-api.example.com/',
+    }),
+    [
+      'https://my-api.example.com/api/analyze-trade-image',
+      'https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app/api/analyze-trade-image',
+    ]
+  );
+
+  // Non-static host (e.g. localhost or AI Studio Run app) queries only local relative /api/analyze-trade-image unless custom storedOrigin is set
+  assert.deepEqual(
+    helpers.resolveAnalyzeTradeImageEndpoints({
+      location: { hostname: 'localhost', protocol: 'http:', origin: 'http://localhost:3000' },
+      storedOrigin: '',
+    }),
+    ['/api/analyze-trade-image']
+  );
+
+  // Response classifier distinguishes HTML 200/404 fallback vs real JSON API errors vs valid extracted data
+  assert.equal(helpers.classifyAnalyzeHttpResponse(200, 'text/html; charset=utf-8', {}).kind, 'non_json_endpoint');
+  assert.equal(helpers.classifyAnalyzeHttpResponse(404, 'text/html', {}).kind, 'non_json_endpoint');
+  assert.equal(helpers.classifyAnalyzeHttpResponse(503, 'application/json', { error: 'Yoğun' }).kind, 'api_json_error');
+  assert.equal(helpers.classifyAnalyzeHttpResponse(200, 'application/json', { extracted: { pair: 'NAS100' } }).kind, 'success');
+});
