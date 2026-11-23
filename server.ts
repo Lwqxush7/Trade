@@ -736,50 +736,71 @@ async function startServer() {
         },
       });
 
-      const { result: response, modelUsed } = await runWithModelFallback(
-        async (attempt, signal) => {
-          const config: {
-            systemInstruction: string;
-            thinkingConfig?: { thinkingLevel: ThinkingLevel };
-            responseMimeType: string;
-            responseSchema: typeof TRADE_IMAGE_RESPONSE_SCHEMA;
-            abortSignal?: AbortSignal;
-          } = {
-            systemInstruction: buildSystemInstruction(),
-            responseMimeType: 'application/json',
-            responseSchema: TRADE_IMAGE_RESPONSE_SCHEMA,
-            abortSignal: signal,
-          };
-          if (attempt.thinkingLevel) {
-            config.thinkingConfig = { thinkingLevel: attempt.thinkingLevel };
-          }
-          const gen = await ai.models.generateContent({
-            model: attempt.model,
-            contents: {
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: safeMime,
-                    data: cleanBase64,
+      const invokeFallbackRound = (budgetMs: number) =>
+        runWithModelFallback(
+          async (attempt, signal) => {
+            const config: {
+              systemInstruction: string;
+              thinkingConfig?: { thinkingLevel: ThinkingLevel };
+              responseMimeType: string;
+              responseSchema: typeof TRADE_IMAGE_RESPONSE_SCHEMA;
+              abortSignal?: AbortSignal;
+            } = {
+              systemInstruction: buildSystemInstruction(),
+              responseMimeType: 'application/json',
+              responseSchema: TRADE_IMAGE_RESPONSE_SCHEMA,
+              abortSignal: signal,
+            };
+            if (attempt.thinkingLevel) {
+              config.thinkingConfig = { thinkingLevel: attempt.thinkingLevel };
+            }
+            const gen = await ai.models.generateContent({
+              model: attempt.model,
+              contents: {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: safeMime,
+                      data: cleanBase64,
+                    },
                   },
-                },
-                {
-                  text:
-                    'Grafikteki parite·timeframe filigranını, sağ eksendeki Giriş/SL/TP fiyatlarını, en sağdaki son mum fiyat rozetini (lastPrice) ve alt eksendeki tarih/saati çıkar. Sol taraftaki eski mumlara değil, giriş sonrası en sağdaki son muma ve lastPrice rozetine bakarak TP veya SL vurulduğunu belirle. notes alanını edilgen ve kısa yaz.',
-                },
-              ],
-            },
-            config,
-          });
-          if (!gen.text || !gen.text.trim()) {
-            throw new Error('empty response');
-          }
-          return gen;
-        },
-        MODEL_ATTEMPTS,
-        defaultSleep,
-        { totalBudgetMs: ANALYZE_SERVER_BUDGET_MS, parentSignal: requestController.signal }
-      );
+                  {
+                    text:
+                      'Grafikteki parite·timeframe filigranını, sağ eksendeki Giriş/SL/TP fiyatlarını, en sağdaki son mum fiyat rozetini (lastPrice) ve alt eksendeki tarih/saati çıkar. Sol taraftaki eski mumlara değil, giriş sonrası en sağdaki son muma ve lastPrice rozetine bakarak TP veya SL vurulduğunu belirle. notes alanını edilgen ve kısa yaz.',
+                  },
+                ],
+              },
+              config,
+            });
+            if (!gen.text || !gen.text.trim()) {
+              throw new Error('empty response');
+            }
+            return gen;
+          },
+          MODEL_ATTEMPTS,
+          defaultSleep,
+          { totalBudgetMs: budgetMs, parentSignal: requestController.signal }
+        );
+
+      const analyzeStartedAt = Date.now();
+      let fallbackOutcome;
+      try {
+        fallbackOutcome = await invokeFallbackRound(ANALYZE_SERVER_BUDGET_MS);
+      } catch (firstRoundErr) {
+        const elapsedMs = Date.now() - analyzeStartedAt;
+        const remainingMs = ANALYZE_SERVER_BUDGET_MS - elapsedMs - 700;
+        if (
+          !requestController.signal.aborted &&
+          isTransientGeminiError(firstRoundErr) &&
+          remainingMs >= 6_000
+        ) {
+          await defaultSleep(700);
+          fallbackOutcome = await invokeFallbackRound(remainingMs);
+        } else {
+          throw firstRoundErr;
+        }
+      }
+      const { result: response, modelUsed } = fallbackOutcome;
 
       const rawText = (response.text ?? '{}').trim();
       let parsed: Record<string, unknown> = {};

@@ -8624,17 +8624,20 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             </div>
 
             <div style="padding: 16px 18px; border-radius: var(--radius-md); background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.22); margin-bottom: 20px;">
-              <h4 style="font-size: 0.92rem; font-weight: 800; color: var(--color-neon-cyan); margin-bottom: 6px;">AI Görsel Analiz Sunucusu (Statik Site Bağlantısı)</h4>
+              <h4 style="font-size: 0.92rem; font-weight: 800; color: var(--color-neon-cyan); margin-bottom: 6px;">AI Görsel Analiz Sunucusu (GitHub Pages / Statik Site İçin)</h4>
               <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5;">
-                GitHub Pages gibi statik sitelerde otomatik görsel okuma için aktif bir Prop Journal API sunucusu adresi gerekir (uygulama üzerinden açtığınızda gerekmez).
+                GitHub Pages yalnızca statik HTML sunduğundan yapay zekâ görsel analizi için çalışan bir arka uç (Cloud Run Deploy, Render/Railway veya bilgisayarınızda <code>npm start</code> ile <code>http://localhost:3000</code>) bağlamanız gerekir. Not: <code>ais-dev-*</code> / <code>ais-pre-*</code> AI Studio önizleme linkleri oturum duvarı nedeniyle harici CORS isteklerini engeller.
               </p>
               <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
-                <input type="url" id="settingRemoteApiBaseInput" class="input-glass" style="flex: 1 1 280px;" placeholder="https://ais-pre-...run.app veya http://localhost:3000" autocomplete="off">
+                <input type="url" id="settingRemoteApiBaseInput" class="input-glass" style="flex: 1 1 260px;" placeholder="https://servisiniz.a.run.app veya http://localhost:3000" autocomplete="off">
                 <button type="button" class="btn-primary" id="testAndSaveRemoteApiBtn" style="padding: 10px 16px;">
                   Bağlan &amp; Test Et
                 </button>
+                <button type="button" class="btn-primary" id="quickLocalhostRemoteApiBtn" style="padding: 10px 14px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);">
+                  Localhost:3000 Dene
+                </button>
                 <button type="button" class="btn-primary" id="resetRemoteApiBtn" style="padding: 10px 14px; background: rgba(255,255,255,0.08);">
-                  Varsayılana Sıfırla
+                  Bağlantıyı Temizle
                 </button>
               </div>
               <div id="remoteApiStatusText" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 8px; line-height: 1.4;"></div>
@@ -14949,12 +14952,16 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
     }
 
     const STORAGE_KEY_REMOTE_API_BASE = 'pj_remote_api_base';
-    const DEFAULT_REMOTE_API_ORIGIN = 'https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app';
+    const DEFAULT_REMOTE_API_ORIGIN = '';
 
     function normalizeApiOrigin(rawUrl) {
       if (typeof rawUrl !== 'string') return '';
-      const trimmed = rawUrl.trim().replace(/\/+$/, '');
+      let trimmed = rawUrl.trim().replace(/\/+$/, '');
       if (!trimmed) return '';
+      if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+        const isLocal = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::\d+)?(?:\/|$)/i.test(trimmed);
+        trimmed = `${isLocal ? 'http' : 'https'}://${trimmed}`;
+      }
       try {
         const u = new URL(trimmed);
         if (u.protocol === 'https:' || u.protocol === 'http:') {
@@ -14962,6 +14969,17 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         }
       } catch (_) {}
       return '';
+    }
+
+    function isAiStudioProxyHost(rawOrigin) {
+      const origin = normalizeApiOrigin(rawOrigin);
+      if (!origin) return false;
+      try {
+        const host = new URL(origin).hostname.toLowerCase();
+        return /^ais-(?:dev|pre)-[^.]+\.(?:[^.]+\.)*run\.app$/i.test(host);
+      } catch (_) {
+        return false;
+      }
     }
 
     (function captureQueryApiBase() {
@@ -15056,7 +15074,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         stored = normalizeApiOrigin(localStorage.getItem(STORAGE_KEY_REMOTE_API_BASE) || '');
       } catch (_) {}
       if (inputEl) {
-        inputEl.value = stored || DEFAULT_REMOTE_API_ORIGIN;
+        inputEl.value = stored || '';
       }
       if (statusEl) {
         if (statusMessage) {
@@ -15068,8 +15086,8 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           statusEl.textContent = `Aktif özel sunucu: ${stored}`;
           statusEl.style.color = 'var(--color-neon-cyan)';
         } else if (isStaticHostingEnvironment()) {
-          statusEl.textContent = `Statik site modu — varsayılan uzak sunucu: ${DEFAULT_REMOTE_API_ORIGIN}`;
-          statusEl.style.color = 'var(--text-muted)';
+          statusEl.textContent = 'Statik site modu — analiz sunucusu henüz bağlanmadı. Cloud Run Deploy URL’si veya http://localhost:3000 adresini bağlayabilirsiniz.';
+          statusEl.style.color = '#FBBF24';
         } else {
           statusEl.textContent = `Yerleşik sunucu aktif (${window.location.origin}).`;
           statusEl.style.color = 'var(--color-neon-green)';
@@ -15095,15 +15113,25 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
     async function testAndSaveRemoteApiBase() {
       const inputEl = document.getElementById('settingRemoteApiBaseInput');
       const btn = document.getElementById('testAndSaveRemoteApiBtn');
+      const quickBtn = document.getElementById('quickLocalhostRemoteApiBtn');
       const raw = inputEl ? inputEl.value : '';
       const origin = normalizeApiOrigin(raw);
       if (!origin) {
-        syncRemoteApiSettingsUI('Geçerli bir http:// veya https:// sunucu adresi girin.', 'error');
+        syncRemoteApiSettingsUI('Geçerli bir sunucu adresi girin (örn. https://servisiniz.a.run.app veya http://localhost:3000).', 'error');
         showToast('Geçerli bir sunucu adresi girin.', 'error');
+        return;
+      }
+      if (inputEl) inputEl.value = origin;
+
+      if (isAiStudioProxyHost(origin) && origin !== window.location.origin) {
+        const proxyMsg = 'ais-dev-* / ais-pre-* AI Studio önizleme adresleri harici sitelerden CORS isteklerini engeller. Bunun yerine "Deploy to Cloud Run" ile yayınladığınız public *.run.app adresini veya http://localhost:3000 adresini girin.';
+        syncRemoteApiSettingsUI(proxyMsg, 'warn');
+        showToast('AI Studio önizleme adresi harici siteden erişilemez; Cloud Run Deploy veya localhost:3000 kullanın.', 'warning');
         return;
       }
 
       if (btn) btn.disabled = true;
+      if (quickBtn) quickBtn.disabled = true;
       syncRemoteApiSettingsUI(`${origin}/api/health kontrol ediliyor...`, 'muted');
       const ctrl = new AbortController();
       const tid = setTimeout(() => ctrl.abort(), 7000);
@@ -15111,7 +15139,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         const res = await fetch(`${origin}/api/health`, { method: 'GET', signal: ctrl.signal });
         const ct = res.headers.get('content-type') || '';
         if (!res.ok || !ct.includes('application/json')) {
-          syncRemoteApiSettingsUI(`Sunucu yanıt verdi ama geçerli API bulunamadı (${res.status}). Yayınlanmış AI Studio veya Node sunucu URL'si girin.`, 'error');
+          syncRemoteApiSettingsUI(`Sunucu yanıt verdi ama geçerli API bulunamadı (${res.status}). Cloud Run Deploy veya Node sunucu URL'si girin.`, 'error');
           showToast('Girilen adreste aktif analiz API’si bulunamadı.', 'error');
           return;
         }
@@ -15131,23 +15159,29 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       } catch (err) {
         const msg = err && err.name === 'AbortError'
           ? 'Sunucu 7 saniyede yanıt vermedi (zaman aşımı).'
-          : 'Sunucuya erişilemedi (CORS, ağ hatası veya adres kapalı).';
+          : 'Sunucuya erişilemedi (sunucu kapalı, CORS engeli veya ağ hatası).';
         syncRemoteApiSettingsUI(msg, 'error');
         showToast(msg, 'error');
       } finally {
         clearTimeout(tid);
         if (btn) btn.disabled = false;
+        if (quickBtn) quickBtn.disabled = false;
       }
     }
 
     syncRemoteApiSettingsUI();
     document.getElementById('testAndSaveRemoteApiBtn')?.addEventListener('click', testAndSaveRemoteApiBase);
+    document.getElementById('quickLocalhostRemoteApiBtn')?.addEventListener('click', () => {
+      const inputEl = document.getElementById('settingRemoteApiBaseInput');
+      if (inputEl) inputEl.value = 'http://localhost:3000';
+      testAndSaveRemoteApiBase();
+    });
     document.getElementById('resetRemoteApiBtn')?.addEventListener('click', () => {
       try {
         localStorage.removeItem(STORAGE_KEY_REMOTE_API_BASE);
       } catch (_) {}
-      syncRemoteApiSettingsUI('Özel sunucu temizlendi; varsayılan bağlantı kullanılacak.', 'muted');
-      showToast('Varsayılan sunucu ayarına dönüldü.', 'info');
+      syncRemoteApiSettingsUI('Özel sunucu bağlantısı temizlendi.', 'muted');
+      showToast('Sunucu bağlantısı temizlendi.', 'info');
     });
 
     async function analyzeTradeImageAndPopulate(mode, scanCandidate) {

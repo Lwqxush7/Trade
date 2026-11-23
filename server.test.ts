@@ -397,34 +397,36 @@ test('index.html remote endpoint resolver and HTTP response classifier handle gi
   const factory = new Function(
     'window',
     'localStorage',
-    `${snippet}; return { DEFAULT_REMOTE_API_ORIGIN, normalizeApiOrigin, isStaticHostingEnvironment, isKnownStaticOnlyHost, resolveAnalyzeTradeImageEndpoints, classifyAnalyzeHttpResponse };`
+    `${snippet}; return { DEFAULT_REMOTE_API_ORIGIN, normalizeApiOrigin, isAiStudioProxyHost, isStaticHostingEnvironment, isKnownStaticOnlyHost, resolveAnalyzeTradeImageEndpoints, classifyAnalyzeHttpResponse };`
   );
   const helpers = factory(windowStub, localStorageStub);
 
-  assert.equal(helpers.DEFAULT_REMOTE_API_ORIGIN, 'https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app');
+  assert.equal(helpers.DEFAULT_REMOTE_API_ORIGIN, '');
+  assert.equal(helpers.normalizeApiOrigin('localhost:3000'), 'http://localhost:3000');
+  assert.equal(helpers.normalizeApiOrigin('my-service.a.run.app/api'), 'https://my-service.a.run.app');
+  assert.equal(helpers.isAiStudioProxyHost('https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app'), true);
+  assert.equal(helpers.isAiStudioProxyHost('https://ais-dev-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app'), true);
+  assert.equal(helpers.isAiStudioProxyHost('https://prop-journal-xyz.a.run.app'), false);
   assert.equal(helpers.isStaticHostingEnvironment({ hostname: 'lwqxush7.github.io', protocol: 'https:' }), true);
   assert.equal(helpers.isKnownStaticOnlyHost({ hostname: 'lwqxush7.github.io', protocol: 'https:' }), true);
   assert.equal(helpers.isStaticHostingEnvironment({ hostname: 'localhost', protocol: 'http:' }), false);
 
-  // On GitHub Pages without custom storedOrigin, only the updated Cloud Run URL is queried (no broken /api fallback on github.io)
+  // On GitHub Pages without custom storedOrigin, no broken CORS call is fired automatically
   assert.deepEqual(
     helpers.resolveAnalyzeTradeImageEndpoints({
       location: { hostname: 'lwqxush7.github.io', protocol: 'https:', origin: 'https://lwqxush7.github.io' },
       storedOrigin: '',
     }),
-    ['https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app/api/analyze-trade-image']
+    []
   );
 
-  // Custom storedOrigin takes priority ahead of default Cloud Run URL
+  // Once a custom backend (e.g. Cloud Run Deploy or localhost:3000) is connected, GitHub Pages calls it cleanly
   assert.deepEqual(
     helpers.resolveAnalyzeTradeImageEndpoints({
       location: { hostname: 'lwqxush7.github.io', protocol: 'https:', origin: 'https://lwqxush7.github.io' },
-      storedOrigin: 'https://my-api.example.com/',
+      storedOrigin: 'my-api.example.com/',
     }),
-    [
-      'https://my-api.example.com/api/analyze-trade-image',
-      'https://ais-pre-dk4d62bdrcjnotll6grql7-883475312505.europe-west2.run.app/api/analyze-trade-image',
-    ]
+    ['https://my-api.example.com/api/analyze-trade-image']
   );
 
   // Non-static host (e.g. localhost or AI Studio Run app) queries only local relative /api/analyze-trade-image unless custom storedOrigin is set
