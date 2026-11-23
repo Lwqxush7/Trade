@@ -388,7 +388,7 @@ test('index.html remote endpoint resolver and HTTP response classifier handle gi
   const fs = await import('node:fs');
   const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   const startIdx = html.indexOf('const STORAGE_KEY_REMOTE_API_BASE =');
-  const endIdx = html.indexOf('function syncRemoteApiSettingsUI(');
+  const endIdx = html.indexOf('async function analyzeTradeImageAndPopulate(');
   assert.equal(startIdx > 0 && endIdx > startIdx, true);
 
   const snippet = html.slice(startIdx, endIdx);

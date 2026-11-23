@@ -20,7 +20,7 @@ export interface ModelAttempt {
 export const ANALYZE_SERVER_BUDGET_MS = 32_000;
 
 export const MODEL_ATTEMPTS: readonly ModelAttempt[] = [
-  { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW, delayMs: 0, timeoutMs: 8_500 },
+  { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW, delayMs: 0, timeoutMs: 10_000 },
   { model: 'gemini-3.8-flash', thinkingLevel: ThinkingLevel.LOW, delayMs: 100, timeoutMs: 8_500 },
   { model: 'gemini-3.5-flash-lite', thinkingLevel: null, delayMs: 100, timeoutMs: 6_500 },
   { model: 'gemini-3.1-flash-lite', thinkingLevel: null, delayMs: 100, timeoutMs: 6_500 },

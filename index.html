@@ -7111,7 +7111,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
                       <span class="upload-scan-text" id="tradeScanStatusText"></span>
                     </div>
                     <div class="upload-scan-actions">
-                      <button type="button" class="upload-scan-action-btn" id="tradeScanConnectBtn" style="display: none;">Sunucu Bağla</button>
                       <button type="button" class="upload-scan-action-btn retry" id="tradeScanRetryBtn" style="display: none;">Tekrar Dene</button>
                       <button type="button" class="upload-scan-action-btn" id="tradeScanOpenBtn" style="display: none;">Düzenle / Kaydet</button>
                     </div>
@@ -7536,7 +7535,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
                       <span class="upload-scan-text" id="backtestScanStatusText"></span>
                     </div>
                     <div class="upload-scan-actions">
-                      <button type="button" class="upload-scan-action-btn" id="backtestScanConnectBtn" style="display: none;">Sunucu Bağla</button>
                       <button type="button" class="upload-scan-action-btn retry" id="backtestScanRetryBtn" style="display: none;">Tekrar Dene</button>
                       <button type="button" class="upload-scan-action-btn" id="backtestScanOpenBtn" style="display: none;">Düzenle / Kaydet</button>
                     </div>
@@ -8621,26 +8619,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
                 </svg>
                 Yerel Fotoğrafları Buluta Aktar
               </button>
-            </div>
-
-            <div style="padding: 16px 18px; border-radius: var(--radius-md); background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.22); margin-bottom: 20px;">
-              <h4 style="font-size: 0.92rem; font-weight: 800; color: var(--color-neon-cyan); margin-bottom: 6px;">AI Görsel Analiz Sunucusu (GitHub Pages / Statik Site İçin)</h4>
-              <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 12px; line-height: 1.5;">
-                GitHub Pages yalnızca statik HTML sunduğundan yapay zekâ görsel analizi için çalışan bir arka uç (Cloud Run Deploy, Render/Railway veya bilgisayarınızda <code>npm start</code> ile <code>http://localhost:3000</code>) bağlamanız gerekir. Not: <code>ais-dev-*</code> / <code>ais-pre-*</code> AI Studio önizleme linkleri oturum duvarı nedeniyle harici CORS isteklerini engeller.
-              </p>
-              <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
-                <input type="url" id="settingRemoteApiBaseInput" class="input-glass" style="flex: 1 1 260px;" placeholder="https://servisiniz.a.run.app veya http://localhost:3000" autocomplete="off">
-                <button type="button" class="btn-primary" id="testAndSaveRemoteApiBtn" style="padding: 10px 16px;">
-                  Bağlan &amp; Test Et
-                </button>
-                <button type="button" class="btn-primary" id="quickLocalhostRemoteApiBtn" style="padding: 10px 14px; background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35);">
-                  Localhost:3000 Dene
-                </button>
-                <button type="button" class="btn-primary" id="resetRemoteApiBtn" style="padding: 10px 14px; background: rgba(255,255,255,0.08);">
-                  Bağlantıyı Temizle
-                </button>
-              </div>
-              <div id="remoteApiStatusText" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 8px; line-height: 1.4;"></div>
             </div>
 
             <div style="padding: 18px; border-radius: var(--radius-md); background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25);">
@@ -14084,7 +14062,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       isAnalyzingTradeImage = Boolean(locked);
       if (tradeDropzone) tradeDropzone.classList.toggle('analyzing', isAnalyzingTradeImage);
       if (backtestDropzone) backtestDropzone.classList.toggle('analyzing', isAnalyzingTradeImage);
-      ['tradeScanRetryBtn', 'backtestScanRetryBtn', 'tradeScanOpenBtn', 'backtestScanOpenBtn', 'tradeScanConnectBtn', 'backtestScanConnectBtn', 'tradeScanRetryModalBtn'].forEach((id) => {
+      ['tradeScanRetryBtn', 'backtestScanRetryBtn', 'tradeScanOpenBtn', 'backtestScanOpenBtn', 'tradeScanRetryModalBtn'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.disabled = isAnalyzingTradeImage;
       });
@@ -14117,7 +14095,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             text: document.getElementById('backtestScanStatusText'),
             btn: document.getElementById('backtestScanOpenBtn'),
             retryBtn: document.getElementById('backtestScanRetryBtn'),
-            connectBtn: document.getElementById('backtestScanConnectBtn'),
             calcCtrl: backtestCalcCtrl,
             form: backtestTradeForm,
             balanceKey: 'backtestAccountBalance'
@@ -14128,7 +14105,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             text: document.getElementById('tradeScanStatusText'),
             btn: document.getElementById('tradeScanOpenBtn'),
             retryBtn: document.getElementById('tradeScanRetryBtn'),
-            connectBtn: document.getElementById('tradeScanConnectBtn'),
             calcCtrl: journalCalcCtrl,
             form: tradeForm,
             balanceKey: 'mainAccountBalance'
@@ -14148,7 +14124,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
       if (ui.text) ui.text.textContent = '';
       if (ui.btn) ui.btn.style.display = 'none';
-      if (ui.connectBtn) ui.connectBtn.style.display = 'none';
       if (ui.retryBtn) {
         ui.retryBtn.style.display = 'none';
         ui.retryBtn.textContent = 'Tekrar Dene';
@@ -14175,7 +14150,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       }
     }
 
-    function setTradeScanBarState(mode, stateClass, message, showActionBtn = false, actionLabel = 'Düzenle / Kaydet', showRetryBtn = false, retryLabel = 'Tekrar Dene', showConnectBtn = false) {
+    function setTradeScanBarState(mode, stateClass, message, showActionBtn = false, actionLabel = 'Düzenle / Kaydet', showRetryBtn = false, retryLabel = 'Tekrar Dene') {
       const ui = getScanElementsForMode(mode);
       if (!ui.bar) return;
       ui.bar.className = `upload-scan-bar visible ${stateClass}`;
@@ -14183,9 +14158,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       if (ui.btn) {
         ui.btn.style.display = showActionBtn ? 'inline-flex' : 'none';
         ui.btn.textContent = actionLabel;
-      }
-      if (ui.connectBtn) {
-        ui.connectBtn.style.display = showConnectBtn ? 'inline-flex' : 'none';
       }
       if (ui.retryBtn) {
         ui.retryBtn.style.display = showRetryBtn ? 'inline-flex' : 'none';
@@ -15066,124 +15038,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
       };
     }
 
-    function syncRemoteApiSettingsUI(statusMessage = '', statusKind = 'muted') {
-      const inputEl = document.getElementById('settingRemoteApiBaseInput');
-      const statusEl = document.getElementById('remoteApiStatusText');
-      let stored = '';
-      try {
-        stored = normalizeApiOrigin(localStorage.getItem(STORAGE_KEY_REMOTE_API_BASE) || '');
-      } catch (_) {}
-      if (inputEl) {
-        inputEl.value = stored || '';
-      }
-      if (statusEl) {
-        if (statusMessage) {
-          statusEl.textContent = statusMessage;
-          statusEl.style.color = statusKind === 'ok'
-            ? 'var(--color-neon-green)'
-            : (statusKind === 'error' ? 'var(--color-danger)' : (statusKind === 'warn' ? '#FBBF24' : 'var(--text-muted)'));
-        } else if (stored) {
-          statusEl.textContent = `Aktif özel sunucu: ${stored}`;
-          statusEl.style.color = 'var(--color-neon-cyan)';
-        } else if (isStaticHostingEnvironment()) {
-          statusEl.textContent = 'Statik site modu — analiz sunucusu henüz bağlanmadı. Cloud Run Deploy URL’si veya http://localhost:3000 adresini bağlayabilirsiniz.';
-          statusEl.style.color = '#FBBF24';
-        } else {
-          statusEl.textContent = `Yerleşik sunucu aktif (${window.location.origin}).`;
-          statusEl.style.color = 'var(--color-neon-green)';
-        }
-      }
-    }
-
-    function openRemoteApiSettingsPanel() {
-      if (typeof window.switchTab === 'function') {
-        window.switchTab('settings');
-      }
-      syncRemoteApiSettingsUI();
-      setTimeout(() => {
-        const inputEl = document.getElementById('settingRemoteApiBaseInput');
-        if (inputEl) {
-          inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          inputEl.focus();
-          if (typeof inputEl.select === 'function') inputEl.select();
-        }
-      }, 60);
-    }
-
-    async function testAndSaveRemoteApiBase() {
-      const inputEl = document.getElementById('settingRemoteApiBaseInput');
-      const btn = document.getElementById('testAndSaveRemoteApiBtn');
-      const quickBtn = document.getElementById('quickLocalhostRemoteApiBtn');
-      const raw = inputEl ? inputEl.value : '';
-      const origin = normalizeApiOrigin(raw);
-      if (!origin) {
-        syncRemoteApiSettingsUI('Geçerli bir sunucu adresi girin (örn. https://servisiniz.a.run.app veya http://localhost:3000).', 'error');
-        showToast('Geçerli bir sunucu adresi girin.', 'error');
-        return;
-      }
-      if (inputEl) inputEl.value = origin;
-
-      if (isAiStudioProxyHost(origin) && origin !== window.location.origin) {
-        const proxyMsg = 'ais-dev-* / ais-pre-* AI Studio önizleme adresleri harici sitelerden CORS isteklerini engeller. Bunun yerine "Deploy to Cloud Run" ile yayınladığınız public *.run.app adresini veya http://localhost:3000 adresini girin.';
-        syncRemoteApiSettingsUI(proxyMsg, 'warn');
-        showToast('AI Studio önizleme adresi harici siteden erişilemez; Cloud Run Deploy veya localhost:3000 kullanın.', 'warning');
-        return;
-      }
-
-      if (btn) btn.disabled = true;
-      if (quickBtn) quickBtn.disabled = true;
-      syncRemoteApiSettingsUI(`${origin}/api/health kontrol ediliyor...`, 'muted');
-      const ctrl = new AbortController();
-      const tid = setTimeout(() => ctrl.abort(), 7000);
-      try {
-        const res = await fetch(`${origin}/api/health`, { method: 'GET', signal: ctrl.signal });
-        const ct = res.headers.get('content-type') || '';
-        if (!res.ok || !ct.includes('application/json')) {
-          syncRemoteApiSettingsUI(`Sunucu yanıt verdi ama geçerli API bulunamadı (${res.status}). Cloud Run Deploy veya Node sunucu URL'si girin.`, 'error');
-          showToast('Girilen adreste aktif analiz API’si bulunamadı.', 'error');
-          return;
-        }
-        const data = await res.json().catch(() => null);
-        if (!data || !data.ok) {
-          syncRemoteApiSettingsUI('Sunucu sağlık kontrolü beklenen yanıtı vermedi.', 'error');
-          return;
-        }
-        localStorage.setItem(STORAGE_KEY_REMOTE_API_BASE, origin);
-        if (data.aiConfigured === false) {
-          syncRemoteApiSettingsUI(`Sunucu bağlandı (${origin}), ancak sunucuda GEMINI_API_KEY tanımlı değil.`, 'warn');
-          showToast('Sunucu bağlandı ancak API anahtarı yapılandırılmamış.', 'warning');
-        } else {
-          syncRemoteApiSettingsUI(`Bağlantı başarılı ve kaydedildi: ${origin}`, 'ok');
-          showToast('Analiz sunucusu başarıyla bağlandı.', 'success');
-        }
-      } catch (err) {
-        const msg = err && err.name === 'AbortError'
-          ? 'Sunucu 7 saniyede yanıt vermedi (zaman aşımı).'
-          : 'Sunucuya erişilemedi (sunucu kapalı, CORS engeli veya ağ hatası).';
-        syncRemoteApiSettingsUI(msg, 'error');
-        showToast(msg, 'error');
-      } finally {
-        clearTimeout(tid);
-        if (btn) btn.disabled = false;
-        if (quickBtn) quickBtn.disabled = false;
-      }
-    }
-
-    syncRemoteApiSettingsUI();
-    document.getElementById('testAndSaveRemoteApiBtn')?.addEventListener('click', testAndSaveRemoteApiBase);
-    document.getElementById('quickLocalhostRemoteApiBtn')?.addEventListener('click', () => {
-      const inputEl = document.getElementById('settingRemoteApiBaseInput');
-      if (inputEl) inputEl.value = 'http://localhost:3000';
-      testAndSaveRemoteApiBase();
-    });
-    document.getElementById('resetRemoteApiBtn')?.addEventListener('click', () => {
-      try {
-        localStorage.removeItem(STORAGE_KEY_REMOTE_API_BASE);
-      } catch (_) {}
-      syncRemoteApiSettingsUI('Özel sunucu bağlantısı temizlendi.', 'muted');
-      showToast('Sunucu bağlantısı temizlendi.', 'info');
-    });
-
     async function analyzeTradeImageAndPopulate(mode, scanCandidate) {
       if (!scanCandidate || !scanCandidate.dataUrl) return;
       if (isAnalyzingTradeImage) {
@@ -15342,16 +15196,14 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
 
         const isStaticNoServer = sawMissingServerEndpoint && !sawJsonApiError && isStaticHostingEnvironment();
         if (isStaticNoServer) {
-          const staticMsg = lastErrorMessage || 'Statik yayın ortamında aktif analiz sunucusu bağlı değil; görsel eklendi, alanları elle doldurup kaydedebilirsiniz.';
+          const staticMsg = 'Görsel eklendi — otomatik okuma yalnızca önizleme veya ana uygulama adresinde aktiftir; bilgileri elle girebilirsiniz.';
           setTradeScanBarState(
             mode,
-            'warn',
-            'Görsel eklendi — statik sitede otomatik okuma için analiz sunucusu bağlı değil (Sunucu Bağla veya bilgileri elle girin).',
+            'idle',
+            staticMsg,
             true,
             'Modalda Doldur',
-            Boolean(lastTradeScanCandidates[mode]),
-            'Tekrar Dene',
-            true
+            false
           );
           const emptyManualFields = ['pair', 'entry', 'exit', 'sl', 'pnl'];
           activeTradeScanSession = {
@@ -15366,7 +15218,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
             apiError: staticMsg,
             warnings: {}
           };
-          showToast('Görsel eklendi. Statik ortamda otomatik okuma için Ayarlar’dan analiz sunucusu bağlayabilir veya alanları elle doldurabilirsiniz.', 'warning');
           return;
         }
 
@@ -15377,8 +15228,7 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
           true,
           'Elle Tamamla',
           Boolean(lastTradeScanCandidates[mode]),
-          'Tekrar Dene',
-          isStaticHostingEnvironment()
+          'Tekrar Dene'
         );
         const failFields = ['pair', 'direction', 'datetime', 'timeframe', 'entry', 'exit', 'sl', 'pnl'];
         activeTradeScanSession = {
@@ -15401,18 +15251,6 @@ textarea.input-glass { resize: vertical; min-height: 80px; line-height: 1.45; }
         setTradeAnalysisLock(false);
       }
     }
-
-    document.getElementById('tradeScanConnectBtn')?.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openRemoteApiSettingsPanel();
-    });
-
-    document.getElementById('backtestScanConnectBtn')?.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openRemoteApiSettingsPanel();
-    });
 
     document.getElementById('tradeScanRetryBtn')?.addEventListener('click', (e) => {
       e.preventDefault();
