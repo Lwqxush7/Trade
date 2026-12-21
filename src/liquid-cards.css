@@ -101,3 +101,53 @@ html[data-theme="light"] .pj-liquid-film {
 }
 @media (prefers-reduced-motion: reduce) { .pj-water-orb { animation: none; } }
 @media (max-width: 600px) { .pj-water-orb { width: 38px; height: 38px; top: -18px; right: -5px; } }
+
+/* Product overview and dashboard summaries */
+.pw-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+.pw-summary-tile { padding: 16px 18px; display: flex; flex-direction: column; gap: 5px; }
+.pw-summary-value {
+  color: var(--pw-ink);
+  font-size: clamp(1.25rem, 2.1vw, 1.9rem);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pw-empty-chart { align-content: center; gap: 12px; text-align: center; }
+html.pj-mode-landing .lp-product-highlights {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+  margin: 24px 0 14px;
+}
+.lp-product-highlights > div {
+  border: 1px solid rgba(168,155,225,.24);
+  border-radius: 13px;
+  background: linear-gradient(150deg, rgba(166,145,255,.12), rgba(96,198,190,.045));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12);
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lp-product-highlights strong { color: var(--text-main, inherit); font-size: .82rem; }
+.lp-product-highlights span { color: var(--text-muted, #a7abc0); font-size: .7rem; line-height: 1.4; }
+html.pj-mode-landing .lp-bento-card,
+html.pj-mode-landing .lp-workflow-card {
+  background-image: radial-gradient(ellipse at 8% 0%, rgba(var(--liquid-tint),.12), transparent 55%),
+    linear-gradient(155deg, rgba(255,255,255,.035), transparent 70%);
+}
+html.pj-mode-landing .lp-bento-viz {
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.07);
+}
+@media(max-width: 800px) { .pw-summary { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width: 480px) {
+  .lp-product-highlights > div { padding: 8px !important; }
+  .pw-summary-tile { padding: 12px; }
+}
