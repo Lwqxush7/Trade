@@ -1,3 +1,5 @@
+import './studio-layout.css';
+import { createReviewDesk } from './review-desk.ts';
 import './workspace-refresh.css';
 import { createActivityCalendar } from './workspace-calendar.ts';
 import './liquid-cards.ts';
@@ -63,7 +65,7 @@ function render(): void {
   const intro = element('div', 'pw-intro');
   const eyebrow = element('div', 'pw-eyebrow');
   eyebrow.innerHTML = `${icon('pulse')} <span>PERFORMANS MASASI</span>`;
-  intro.append(eyebrow, element('h1', 'pw-title', 'Genel Bakış'), element('p', 'pw-subtitle', `${data.account} · İşlem performansının özeti`));
+  intro.append(eyebrow, element('h1', 'pw-title', 'Performans masası'), element('p', 'pw-subtitle', `${data.account} · İşlem performansının özeti`));
   const actions = element('div', 'pw-actions');
   const importBtn = element('button', 'pw-button pw-secondary');
   importBtn.type = 'button'; importBtn.innerHTML = `${icon('upload')}<span>CSV aktar</span>`;
@@ -185,7 +187,9 @@ function render(): void {
     if (t.id) row.onclick = () => data.actions.open(String(t.id));
     rows.append(row);
   }
-  recent.append(rows); grid.append(chart, recent); root.append(grid, createActivityCalendar(data.trades, data.currency, data.actions.open), renderJournalInsights(data.trades));
+  recent.append(rows); grid.append(chart, recent); const reviewLayout = element('div', 'rd-layout');
+  reviewLayout.append(createActivityCalendar(data.trades, data.currency, data.actions.open), createReviewDesk(data.trades));
+  root.append(grid, reviewLayout, renderJournalInsights(data.trades));
 }
 
 window.addEventListener('pj:workspace-snapshot', (event: Event) => {
