@@ -1,3 +1,4 @@
+import { buildLocalCoachReply } from './local-coach.ts';
 import { COACH_CONSENT_SUMMARY, type CoachEnrichedSummary } from './coach-context.ts';
 import { matchCoachTradeReferences } from './workspace-visuals.ts';
 
@@ -1215,7 +1216,10 @@ async function askCoach(questionText: string): Promise<void> {
     const payload = deps.buildContextPayload(cleanQ);
     const cacheKey = buildCoachCacheKey(cleanQ, payload);
     const cachedHit = coachResponseCache.get(cacheKey);
-    if (cachedHit) {
+    if (window.location.hostname.endsWith('github.io')) {
+      assistantMsg.loading = false;
+      assistantMsg.text = buildLocalCoachReply(payload);
+    } else if (cachedHit) {
       assistantMsg.loading = false;
       assistantMsg.text = cachedHit.text;
     } else {
@@ -1315,7 +1319,9 @@ export function initCoachDrawer(
     title.appendChild(titleBadge);
     const sub = document.createElement('p');
     sub.style.cssText = 'font-size:0.75rem;color:var(--text-muted);margin:3px 0 0;';
-    sub.textContent = 'Kapsamlı işlem özetin üzerinden kişisel performans koçluğu';
+    sub.textContent = window.location.hostname.endsWith('github.io')
+      ? 'Yerel inceleme · Veriler bu cihazda işlenir'
+      : 'Kapsamlı işlem özetin üzerinden kişisel performans koçluğu';
     headLeft.append(title, sub);
 
     const headActions = document.createElement('div');
