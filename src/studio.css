@@ -77,3 +77,28 @@ html[data-theme="light"] .studio-host {
 .st-shell :focus-visible { outline:2px solid var(--st-accent); outline-offset:2px; }
 @media(max-width:900px){ .st-grid { grid-template-columns:1fr; } .st-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:520px){ .st-shell { padding:12px; border-radius:15px; } .st-day { min-height:40px; padding:4px; } .st-calendar { gap:3px; } .st-metric { padding:10px; } }
+
+.st-chart-tip { color:var(--st-muted); font-size:.74rem; min-height:1.6em; margin-bottom:6px; }
+.st-chart .st-svg { cursor:crosshair; }
+.st-tab.active { box-shadow:inset 0 1px 0 #ffffff1f; }
+html[data-theme="dark"].pj-mode-app {
+  --bg-main:#0d151d; --bg-deep:#111c25; --surface-standard:#192530;
+  --surface-elevated:#202f3b; --surface-interactive:#293b47;
+  --text-main:#ecf5f7; --text-secondary:#b9cbd3; --text-muted:#94aab7;
+  --color-accent-purple:#86cdbf; --color-electric-blue:#86cdbf;
+  --color-bright-blue:#a8d5e2;
+}
+html.pj-mode-app .app-sidebar {
+  background:linear-gradient(165deg,#1c303aee,#111d27f5);
+  border-right-color:rgba(148,198,199,.22);
+}
+html.pj-mode-app .nav-item.active button {
+  background:linear-gradient(110deg,#77ccb93b,#69a6bd25);
+  color:#e2fbf3;
+}
+html.pj-mode-app .main-content { scrollbar-gutter:stable; }
+html.pj-mode-app .app-section .chart-container-card,
+html.pj-mode-app .app-section .stat-card { border-radius:15px; }
+@media (prefers-reduced-motion:reduce) {
+  .st-shell *, .st-shell *::before, .st-shell *::after { scroll-behavior:auto !important; }
+}
