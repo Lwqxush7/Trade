@@ -83,7 +83,18 @@ function chart(ts: Trade[], currency: string, drawdown=false): HTMLElement {
     '<path d="M'+points.join(' L')+' L690 178 L10 178 Z" fill="'+color+'" opacity=".13"/>'+
     '<path d="M'+points.join(' L')+'" stroke="'+color+'" stroke-width="2.5" vector-effect="non-scaling-stroke" fill="none" stroke-linejoin="round"/>'+
     '<circle cx="690" cy="'+y(values[values.length-1])+'" r="4" fill="'+color+'"/></svg>';
-  box.append(svg); const foot=el('div','st-chart-foot');
+  const tip=el('div','st-chart-tip','Grafikte gezinmek için üzerine gel veya ok tuşlarını kullan.');
+  let selected=values.length-1;
+  const ordered=sorted(ts);
+  const show=(i:number)=>{
+    selected=Math.max(0,Math.min(values.length-1,i));
+    tip.textContent=(selected ? dateKey(ordered[selected-1]) : 'Başlangıç')+' · '+money(values[selected],currency);
+  };
+  svg.tabIndex=0; svg.setAttribute('aria-label','Grafik noktalarını ok tuşlarıyla incele');
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect();if(r.width)show(Math.round((e.clientX-r.left)/r.width*(values.length-1)));};
+  svg.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(selected+(e.key==='ArrowLeft'?-1:1));}};
+  tip.setAttribute('aria-live','polite');
+  box.append(svg,tip); const foot=el('div','st-chart-foot');
   foot.append(el('span','st-muted',dateKey(sorted(ts)[0])),el('strong','',money(values[values.length-1],currency)),el('span','st-muted',dateKey(sorted(ts).at(-1)!)));
   box.append(foot);return box;
 }
@@ -112,7 +123,8 @@ export function createStudio(data: StudioData, toggleLegacy: (show:boolean)=>voi
     head.append(intro,actions);shell.append(head);
     const nav=el('nav','st-nav');nav.setAttribute('aria-label','Studio bölümleri');
     for(const [id,label,num] of views){
-      const b=btn(num+'  '+label,()=>{state.view=id;state.page=0;render();},'st-tab'+(state.view===id?' active':''));
+      const b=btn(num+'  '+label,()=>{state.view=id;state.page=0;render();shell.querySelector<HTMLButtonElement>('[data-st-view='+id+']')?.focus();},'st-tab'+(state.view===id?' active':''));
+      b.dataset.stView=id; b.title='Alt + '+Number(num);
       b.setAttribute('aria-current',state.view===id?'page':'false');nav.append(b);
     }
     shell.append(nav);
@@ -210,5 +222,10 @@ export function createStudio(data: StudioData, toggleLegacy: (show:boolean)=>voi
       main.append(p);
     }
   };
+  shell.addEventListener('keydown',e=>{
+    if(!e.altKey || e.ctrlKey || e.metaKey || !/^[1-6]$/.test(e.key)) return;
+    e.preventDefault(); const view=views[Number(e.key)-1]; state.view=view[0];state.page=0;render();
+    shell.querySelector<HTMLButtonElement>('[data-st-view='+state.view+']')?.focus();
+  });
   render();return shell;
 }
