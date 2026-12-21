@@ -12,7 +12,7 @@ interface StudioData {
 const state = {
   view: 'overview' as View, period: 'all', query: '', result: 'all', sort: 'newest',
   page: 0, dimension: 'strategy' as Dimension, min: 1, monthOffset: 0, day: '',
-  privateAmounts: false, dense: false, showLegacy: false
+  privateAmounts: false, dense: false, showLegacy: false, groupSort: 'net'
 };
 const views: Array<[View,string,string]> = [
   ['overview','Genel bakış','01'], ['explorer','İşlem keşfi','02'],
@@ -180,10 +180,11 @@ export function createStudio(data: StudioData, toggleLegacy: (show:boolean)=>voi
     if(state.view==='compare'){
       const p=section('Kırılım karşılaştırması','Grupları aynı dönem ve örneklemle incele.');
       const tools=el('div','st-tools');tools.append(select('Boyut',dims,state.dimension,v=>{state.dimension=v as Dimension;render();}),
-        select('En az işlem',[['1','1'],['5','5'],['10','10'],['20','20']],String(state.min),v=>{state.min=Number(v);render();}));p.append(tools);
+        select('En az işlem',[['1','1'],['5','5'],['10','10'],['20','20']],String(state.min),v=>{state.min=Number(v);render();}),
+        select('Sıralama',[['net','Net sonuç'],['count','İşlem sayısı'],['wr','Kazanma oranı'],['avg','İşlem başı sonuç']],state.groupSort,v=>{state.groupSort=v;render();}));p.append(tools);
       const groups=new Map<string,Trade[]>();for(const t of ts){const k=String(t[state.dimension]||'Belirtilmedi');groups.set(k,[...(groups.get(k)||[]),t]);}
-      const rows=[...groups.entries()].filter(([,v])=>v.length>=state.min).map(([name,v])=>({name,count:v.length,...stats(v)})).sort((a,b)=>b.net-a.net);
-      for(const r of rows){const line=el('div','st-group');line.append(el('strong','',r.name),el('span','st-muted',r.count+' işlem · '+r.wr.toFixed(1)+'%'),el('span',r.net<0?'st-loss':'st-gain',money(r.net,data.currency)));p.append(line);}
+      const rows=[...groups.entries()].filter(([,v])=>v.length>=state.min).map(([name,v])=>({name,count:v.length,...stats(v),avg:stats(v).net/v.length})).sort((a,b)=>state.groupSort==='count'?b.count-a.count:state.groupSort==='wr'?b.wr-a.wr:state.groupSort==='avg'?b.avg-a.avg:b.net-a.net);
+      for(const r of rows){const line=el('div','st-group');line.append(el('strong','',r.name),el('span','st-muted',r.count+' işlem · '+r.wr.toFixed(1)+'% · Ort. '+money(r.avg,data.currency)),el('span',r.net<0?'st-loss':'st-gain',money(r.net,data.currency)));p.append(line);}
       if(!rows.length)p.append(el('p','st-empty','Bu eşikte yeterli kayıt yok.'));
       main.append(p);
     }
@@ -201,7 +202,7 @@ export function createStudio(data: StudioData, toggleLegacy: (show:boolean)=>voi
     }
     if(state.view==='quality'){
       const p=section('Veri kontrolü','Eksik alanları bul ve ilgili kaydı aç.');
-      const checks:Array<[string,(t:Trade)=>boolean]>=[['Tarih eksik',t=>!dateKey(t)],['Sembol eksik',t=>!t.pair],['Strateji eksik',t=>!t.strategy],['Seans eksik',t=>!t.session],['Not eksik',t=>!String(t.notes||'').trim()]];
+      const checks:Array<[string,(t:Trade)=>boolean]>=[['Tarih eksik',t=>!dateKey(t)],['Sembol eksik',t=>!t.pair],['Strateji eksik',t=>!t.strategy],['Seans eksik',t=>!t.session],['Not eksik',t=>!String(t.notes||'').trim()],['Tarih geçersiz',t=>Boolean(dateKey(t)) && !Number.isFinite(Date.parse(dateKey(t)))],['Sonuç eksik',t=>!t.result],['Yön eksik',t=>!t.direction]];
       for(const [label,test] of checks){
         const missing=ts.filter(test);const row=el('div','st-group');row.append(el('strong','',label),el('span','st-muted',missing.length+' kayıt'));
         row.append(btn('Listele',()=>{const host=el('div');host.append(table(missing,data));row.after(host);}));p.append(row);
