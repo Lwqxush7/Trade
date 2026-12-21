@@ -65,3 +65,39 @@ html[data-theme="light"] .pj-liquid-film {
   .pj-liquid-card { transform: none !important; }
   .pj-liquid-film::after { transition: none; }
 }
+
+/* A small dimensional glass lens on the landing preview. */
+.lp-hero-stage { position: relative; }
+.pj-water-orb {
+  position: absolute;
+  right: -13px;
+  top: -26px;
+  width: 58px;
+  height: 58px;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: 48% 52% 54% 46%;
+  background: radial-gradient(circle at 29% 23%, #fff9, #b4b0ff55 20%, #70d9d366 43%, #42386d99 68%, #c3afff99 87%, #ffffff66);
+  box-shadow: inset 1px 2px 4px #ffffffa0, inset -3px -5px 9px #28174988, 0 8px 24px #5e54a84d;
+  animation: pj-lens-float 7s ease-in-out infinite;
+}
+.pj-orb-core {
+  position: absolute;
+  inset: 9%;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 70% 76%, #8ce6d977, transparent 55%);
+  filter: blur(2px);
+}
+.pj-orb-rim {
+  position: absolute;
+  inset: 14% 7%;
+  border: 1px solid #ffffff59;
+  border-radius: 50%;
+  transform: rotate(-32deg);
+}
+@keyframes pj-lens-float {
+  0%,100% { transform: translateY(0) rotate(-8deg); border-radius: 48% 52% 54% 46%; }
+  50% { transform: translateY(-5px) rotate(8deg); border-radius: 55% 45% 46% 54%; }
+}
+@media (prefers-reduced-motion: reduce) { .pj-water-orb { animation: none; } }
+@media (max-width: 600px) { .pj-water-orb { width: 38px; height: 38px; top: -18px; right: -5px; } }
