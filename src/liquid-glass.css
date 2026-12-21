@@ -1,0 +1,89 @@
+/* Layered glass surfaces for the workspace and public landing page. */
+@property --liquid-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes pj-liquid-flow {
+  from { --liquid-angle: 0deg; }
+  to { --liquid-angle: 360deg; }
+}
+@keyframes pj-ambient-drift {
+  0%, 100% { background-position: 0% 45%; }
+  50% { background-position: 100% 55%; }
+}
+html[data-theme="dark"] body.is-app {
+  background: radial-gradient(ellipse at 12% 0%, #292347 0%, transparent 38%),
+    radial-gradient(ellipse at 95% 22%, #12343c 0%, transparent 35%), #0b0d16;
+}
+html[data-theme="dark"] .pw-workspace {
+  --pw-surface: rgba(25, 30, 47, .86);
+  --pw-accent: #b7a8ff;
+  --pw-line: rgba(184, 190, 238, .22);
+}
+.pw-workspace .pw-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(145deg, var(--pw-surface), var(--pw-surface)) padding-box,
+    conic-gradient(from var(--liquid-angle), rgba(177,157,255,.65), rgba(102,221,210,.24), rgba(193,175,255,.4), rgba(177,157,255,.65)) border-box;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 18px 45px rgba(0,0,0,.20);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  animation: pj-liquid-flow 16s linear infinite;
+}
+.pw-workspace .pw-panel::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0;
+  background: radial-gradient(ellipse at var(--glass-x, 15%) var(--glass-y, 0%), rgba(158,136,255,.19), transparent 48%);
+  transition: opacity .25s;
+}
+.pw-workspace .pw-chart-panel {
+  background:
+    linear-gradient(145deg, var(--pw-surface), var(--pw-surface)) padding-box,
+    conic-gradient(from var(--liquid-angle), #b5a4ff, #69d5cd55, #b5a4ff66, #b5a4ff) border-box;
+}
+.pw-workspace .pw-primary {
+  background: linear-gradient(125deg, #c6b9ff, #a99bff 48%, #8ccfdb);
+  box-shadow: inset 0 1px 0 #ffffff80, 0 5px 20px #8067e440;
+}
+.pw-workspace .pw-mark {
+  background: linear-gradient(145deg, #a895ff38, #64d7cd1c);
+  box-shadow: inset 0 1px 0 #ffffff25, 0 4px 12px #0002;
+}
+html.pj-mode-app .app-sidebar {
+  background: linear-gradient(155deg, rgba(37,36,61,.91), rgba(17,22,35,.93));
+  border-right: 1px solid rgba(177,166,240,.22);
+  box-shadow: inset -1px 0 0 rgba(255,255,255,.04), 10px 0 34px #0002;
+  backdrop-filter: blur(22px) saturate(135%);
+}
+html.pj-mode-app .nav-item.active button, html.pj-mode-app .nav-item.active > button {
+  background: linear-gradient(115deg, #9783ed55, #62cbb62b);
+  box-shadow: inset 0 1px 0 #ffffff25, 0 4px 15px #7766d324;
+}
+html[data-theme="dark"].pj-mode-app .glass-surface {
+  border-color: rgba(175,169,220,.19);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.055), 0 10px 28px rgba(0,0,0,.13);
+}
+html.pj-mode-landing #landing-root .lp-hero {
+  background-size: 200% 200%;
+  animation: pj-ambient-drift 18s ease-in-out infinite;
+}
+.pw-insight-panel { margin-top: 16px; padding: 20px 23px; }
+.pw-insight-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pw-insight-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin-top: 14px; }
+.pw-insight-card { border: 1px solid var(--pw-line); border-radius: 12px; padding: 14px; background: rgba(130,125,190,.07); }
+.pw-insight-card strong { display: block; color: var(--pw-ink); font-size: .9rem; margin: 5px 0; }
+.pw-insight-card p { color: var(--pw-muted); font-size: .78rem; line-height: 1.55; margin: 0; }
+.pw-insight-card button { margin-top: 9px; border: 0; background: transparent; color: var(--pw-accent); padding: 4px 0; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; text-align: left; }
+.pw-insight-card button:hover { text-decoration: underline; }
+@media(max-width: 900px) { .pw-insight-grid { grid-template-columns: 1fr; } }
+@media(prefers-reduced-motion: reduce) {
+  .pw-workspace .pw-panel, html.pj-mode-landing #landing-root .lp-hero { animation: none !important; }
+  .pw-workspace .pw-panel::before { transition: none; }
+}
