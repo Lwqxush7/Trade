@@ -23,6 +23,14 @@ function scan(root: ParentNode): void {
 
 function start(): void {
   scan(document);
+  const stage = document.querySelector('.lp-hero-stage');
+  if (stage && !stage.querySelector('.pj-water-orb')) {
+    const orb = document.createElement('div');
+    orb.className = 'pj-water-orb';
+    orb.setAttribute('aria-hidden', 'true');
+    orb.innerHTML = '<span class="pj-orb-core"></span><span class="pj-orb-rim"></span>';
+    stage.appendChild(orb);
+  }
   const observer = new MutationObserver(records => {
     for (const record of records) for (const node of record.addedNodes) {
       if (node instanceof Element && !node.classList.contains('pj-liquid-film')) scan(node);
