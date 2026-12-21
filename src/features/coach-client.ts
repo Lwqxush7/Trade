@@ -1173,7 +1173,8 @@ async function askCoach(questionText: string): Promise<void> {
   }
 
   dom.qInput.value = '';
-  dom.noteHint.textContent = 'Görseller gönderilmez · Maks. 60 işlem özeti';
+  dom.noteHint.textContent = window.location.hostname.endsWith('github.io')
+    ? 'Yerel inceleme · Sunucuya veri gönderilmez' : 'Görseller gönderilmez · Maks. 60 işlem özeti';
   stopRetryTimer();
 
   const userMsg: CoachChatEntry = {
@@ -1349,12 +1350,15 @@ export function initCoachDrawer(
     consentBox.className = 'pj-report-insight';
     const consentText = document.createElement('p');
     consentText.style.marginBottom = '10px';
-    consentText.textContent = COACH_CONSENT_SUMMARY;
+    consentText.textContent = window.location.hostname.endsWith('github.io')
+      ? 'Yerel inceleme modu seçili günlük verilerini bu tarayıcıda işler. Yanıtlar kural tabanlıdır ve yapay zekâ modeli kullanılmaz.'
+      : COACH_CONSENT_SUMMARY;
     const consentBtn = document.createElement('button');
     consentBtn.type = 'button';
     consentBtn.className = 'btn-primary neon-green';
     consentBtn.style.cssText = 'padding:8px 14px;font-size:0.8rem;';
-    consentBtn.textContent = "Onayla ve AI Koç'u Etkinleştir";
+    consentBtn.textContent = window.location.hostname.endsWith('github.io')
+      ? 'Yerel incelemeyi aç' : "Onayla ve AI Koç'u Etkinleştir";
     consentBox.append(consentText, consentBtn);
 
     const activeArea = document.createElement('div');
