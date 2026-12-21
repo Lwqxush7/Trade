@@ -1,3 +1,4 @@
+import { tryDeviceCoachReply } from './device-coach.ts';
 import { buildLocalCoachReply } from './local-coach.ts';
 import { COACH_CONSENT_SUMMARY, type CoachEnrichedSummary } from './coach-context.ts';
 import { matchCoachTradeReferences } from './workspace-visuals.ts';
@@ -1219,7 +1220,10 @@ async function askCoach(questionText: string): Promise<void> {
     const cachedHit = coachResponseCache.get(cacheKey);
     if (window.location.hostname.endsWith('github.io')) {
       assistantMsg.loading = false;
-      assistantMsg.text = buildLocalCoachReply(payload);
+      const deviceReply = await tryDeviceCoachReply(payload, controller.signal);
+      assistantMsg.text = deviceReply
+        ? '## Cihazdaki AI modeli\n' + deviceReply
+        : buildLocalCoachReply(payload);
     } else if (cachedHit) {
       assistantMsg.loading = false;
       assistantMsg.text = cachedHit.text;
@@ -1351,7 +1355,7 @@ export function initCoachDrawer(
     const consentText = document.createElement('p');
     consentText.style.marginBottom = '10px';
     consentText.textContent = window.location.hostname.endsWith('github.io')
-      ? 'Yerel inceleme modu seçili günlük verilerini bu tarayıcıda işler. Yanıtlar kural tabanlıdır ve yapay zekâ modeli kullanılmaz.'
+      ? 'Yerel inceleme seçili günlük verilerini bu tarayıcıda işler. Desteklenen cihazlarda hazır tarayıcı AI modeli kullanılır. Diğer cihazlarda kural tabanlı özet sunulur.'
       : COACH_CONSENT_SUMMARY;
     const consentBtn = document.createElement('button');
     consentBtn.type = 'button';
