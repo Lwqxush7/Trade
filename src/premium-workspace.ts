@@ -1,3 +1,5 @@
+import './workspace-refresh.css';
+import { createActivityCalendar } from './workspace-calendar.ts';
 import './liquid-cards.ts';
 import './liquid-glass.css';
 import { renderJournalInsights } from './journal-insights.ts';
@@ -85,6 +87,30 @@ function render(): void {
     summary.append(tile);
   }
   root.append(summary);
+  const quick = element('nav', 'wc-quick-nav');
+  quick.setAttribute('aria-label', 'Çalışma alanı kısayolları');
+  const switchTab = (window as unknown as { switchTab?: (tab: string) => void }).switchTab;
+  for (const [label, tab] of [['Günlük','journal'],['Takvim','calendar'],['Analiz','analytics'],['Raporlar','reports']] as const) {
+    const b = element('button', 'wc-quick-link', label);
+    b.type = 'button'; b.onclick = () => switchTab?.(tab); quick.append(b);
+  }
+  const compact = element('button', 'wc-quick-link wc-mode', 'Detaylı paneller');
+  compact.type = 'button';
+  const section = document.getElementById('sec-overview');
+  let isCompact = section?.classList.contains('pw-compact') ?? true;
+  if (section && !section.dataset.wcMode) {
+    isCompact = true; section.classList.add('pw-compact'); section.dataset.wcMode = '1';
+  }
+  const syncMode = () => {
+    compact.textContent = isCompact ? 'Detaylı panelleri göster' : 'Sade görünüm';
+    compact.setAttribute('aria-pressed', String(!isCompact));
+  };
+  syncMode();
+  compact.onclick = () => {
+    isCompact = !isCompact; section?.classList.toggle('pw-compact', isCompact); syncMode();
+    window.dispatchEvent(new Event('resize'));
+  };
+  quick.append(compact); root.append(quick);
   const grid = element('div', 'pw-grid');
   const chart = element('article', 'pw-panel pw-chart-panel');
   const series = buildWorkspaceSeries(data.trades, period);
@@ -159,7 +185,7 @@ function render(): void {
     if (t.id) row.onclick = () => data.actions.open(String(t.id));
     rows.append(row);
   }
-  recent.append(rows); grid.append(chart, recent); root.append(grid, renderJournalInsights(data.trades));
+  recent.append(rows); grid.append(chart, recent); root.append(grid, createActivityCalendar(data.trades, data.currency, data.actions.open), renderJournalInsights(data.trades));
 }
 
 window.addEventListener('pj:workspace-snapshot', (event: Event) => {
