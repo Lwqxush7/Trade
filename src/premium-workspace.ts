@@ -71,6 +71,20 @@ function render(): void {
   addBtn.onclick = () => data.actions.add();
   actions.append(importBtn, addBtn); head.append(intro, actions); root.append(head);
 
+  const summary = element('div', 'pw-summary');
+  const closedCount = data.trades.filter(t => t.result !== 'Open' && t.status !== 'OPEN').length;
+  const summaryItems: Array<[string, string, string]> = [
+    ['Kapalı işlem', String(closedCount), 'Seçili filtreler'],
+    ['Kazanma oranı', closedCount ? String(data.metrics.winRate) + '%' : '—', 'Başabaş hariç'],
+    ['Kâr faktörü', closedCount ? String(data.metrics.profitFactor) : '—', 'Brüt kazanç / kayıp'],
+    ['Maks. düşüş', closedCount ? money(data.metrics.maxDrawdown, data.currency) : '—', 'Kümülatif sonuç']
+  ];
+  for (const [label, value, caption] of summaryItems) {
+    const tile = element('article', 'pw-panel pw-summary-tile');
+    tile.append(element('div', 'pw-label', label), element('strong', 'pw-summary-value', value), element('span', 'pw-muted', caption));
+    summary.append(tile);
+  }
+  root.append(summary);
   const grid = element('div', 'pw-grid');
   const chart = element('article', 'pw-panel pw-chart-panel');
   const series = buildWorkspaceSeries(data.trades, period);
@@ -88,7 +102,11 @@ function render(): void {
   chartHead.append(chartIntro, tabs); chart.append(chartHead);
   const plot = element('div', 'pw-plot');
   if (series.length < 2) {
-    plot.append(element('div', 'pw-empty-chart', 'Bu dönem için kapalı işlem bulunmuyor.'));
+    const empty = element('div', 'pw-empty-chart');
+    empty.append(element('span', '', 'Bu dönem için kapalı işlem bulunmuyor.'));
+    const demo = element('button', 'pw-button pw-secondary', 'Örnek verilerle keşfet');
+    demo.type = 'button'; demo.onclick = () => { window.location.hash = '#/demo'; };
+    empty.append(demo); plot.append(empty);
   } else {
     const low = series.reduce((v, p) => Math.min(v, p.value), 0);
     const high = series.reduce((v, p) => Math.max(v, p.value), 0);
