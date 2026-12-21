@@ -17,13 +17,7 @@ function decorate(el: Element): void {
 }
 
 function scan(root: ParentNode): void {
-  if (root instanceof Element && root.matches(selector)) decorate(root);
-  root.querySelectorAll(selector).forEach(decorate);
-}
-
-function start(): void {
-  scan(document);
-  const stage = document.querySelector('.lp-hero-stage');
+  const stage = root instanceof Element && root.matches('.lp-hero-stage') ? root : root.querySelector('.lp-hero-stage');
   if (stage && !stage.querySelector('.pj-water-orb')) {
     const orb = document.createElement('div');
     orb.className = 'pj-water-orb';
@@ -31,6 +25,13 @@ function start(): void {
     orb.innerHTML = '<span class="pj-orb-core"></span><span class="pj-orb-rim"></span>';
     stage.appendChild(orb);
   }
+  if (root instanceof Element && root.matches(selector)) decorate(root);
+  root.querySelectorAll(selector).forEach(decorate);
+}
+
+function start(): void {
+  scan(document);
+
   const observer = new MutationObserver(records => {
     for (const record of records) for (const node of record.addedNodes) {
       if (node instanceof Element && !node.classList.contains('pj-liquid-film')) scan(node);
