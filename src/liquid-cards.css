@@ -1,0 +1,67 @@
+/* Individual optical layers. Content remains fully interactive. */
+.pj-liquid-card {
+  --lx: 18%;
+  --ly: 0%;
+  --rx: 0deg;
+  --ry: 0deg;
+  --liquid-tint: 170, 151, 255;
+  position: relative;
+  isolation: isolate;
+  transition: transform .35s cubic-bezier(.2,.75,.2,1), box-shadow .35s;
+}
+.pj-liquid-card:nth-child(3n + 2) { --liquid-tint: 91, 218, 205; }
+.pj-liquid-card:nth-child(3n) { --liquid-tint: 118, 168, 255; }
+.pj-liquid-film {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: .65;
+  background:
+    radial-gradient(ellipse at var(--lx) var(--ly), rgba(255,255,255,.16), rgba(var(--liquid-tint),.09) 22%, transparent 58%),
+    linear-gradient(155deg, rgba(255,255,255,.065), transparent 32%, transparent 74%, rgba(var(--liquid-tint),.055));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 1px 0 0 rgba(255,255,255,.09), inset 0 -1px 0 rgba(var(--liquid-tint),.25);
+  transition: opacity .3s;
+}
+.pj-liquid-film::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: inherit;
+  background: linear-gradient(110deg, transparent 28%, rgba(255,255,255,.045) 39%, transparent 49%);
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  transition: background-position .8s ease;
+}
+.pj-liquid-hover {
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-2px);
+  box-shadow: 0 15px 38px rgba(0,0,0,.19), 0 0 22px rgba(var(--liquid-tint),.10);
+}
+.pj-liquid-hover > .pj-liquid-film { opacity: 1; }
+.pj-liquid-hover > .pj-liquid-film::after { background-position: 0 0; }
+html.pj-mode-landing .lp-bento-card,
+html.pj-mode-landing .lp-workflow-card,
+html.pj-mode-landing .lp-hero-visual {
+  border-color: rgba(182,173,244,.30);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 14px 36px rgba(0,0,0,.17);
+  border-radius: 22px;
+}
+html.pj-mode-landing .lp-hero-visual {
+  background-image: radial-gradient(ellipse at 18% 0%, rgba(159,133,255,.22), transparent 48%),
+    radial-gradient(ellipse at 100% 100%, rgba(75,204,193,.13), transparent 45%);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+html.pj-mode-landing .lp-bento-card {
+  background-image: radial-gradient(ellipse at 10% 0%, rgba(var(--liquid-tint),.13), transparent 62%);
+}
+html.pj-mode-landing .lp-section-title { letter-spacing: -.045em; }
+html.pj-mode-app .pj-liquid-card { border-radius: 16px; }
+html[data-theme="light"] .pj-liquid-film {
+  background: radial-gradient(ellipse at var(--lx) var(--ly), rgba(var(--liquid-tint),.15), transparent 58%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(var(--liquid-tint),.2);
+}
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  .pj-liquid-card { transform: none !important; }
+  .pj-liquid-film::after { transition: none; }
+}
