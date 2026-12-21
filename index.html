@@ -61,6 +61,7 @@
   <!-- PWA Registration & Router -->
   <script type="module" src="./src/pwa.ts"></script>
   <script type="module" src="./src/app-router.ts"></script>
+  <script type="module" src="./src/premium-workspace.ts"></script>
 
 <style>
 /* =====================================================================
@@ -18294,6 +18295,19 @@ body[data-active-tab="chart"]::after {
       const filterAcc = filterAccId !== 'ALL' ? getAccountById(filterAccId) : null;
       const balanceForMetrics = filterAcc ? filterAcc.startingBalance : AppState.settings.mainAccountBalance;
       const m = computeMetrics(filteredTrades, balanceForMetrics);
+
+      window.dispatchEvent(new CustomEvent('pj:workspace-snapshot', {
+        detail: {
+          trades: filteredTrades, metrics: m,
+          currency: AppState.settings.currency || '$',
+          account: filterAcc ? filterAcc.name : 'Tüm Hesaplar',
+          actions: {
+            add: () => { window.switchTab?.('journal'); setTimeout(() => document.getElementById('f-pair')?.focus(), 80); },
+            importCsv: () => openBrokerCsvModal(),
+            open: (id) => { if (typeof openTradeDetail === 'function') openTradeDetail(id); }
+          }
+        }
+      }));
 
       renderFavoriteKpiStrip(m);
 
