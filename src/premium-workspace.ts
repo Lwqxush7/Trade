@@ -1,3 +1,5 @@
+import './liquid-glass.css';
+import { renderJournalInsights } from './journal-insights.ts';
 import './premium-workspace.css';
 import { buildWorkspaceSeries, type WorkspaceTrade } from './workspace-series.ts';
 
@@ -37,6 +39,15 @@ function mount(): void {
   root = element('section', 'pw-workspace');
   root.setAttribute('aria-label', 'Performans çalışma alanı');
   filter.insertAdjacentElement('afterend', root);
+  if (window.matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
+    root.addEventListener('pointermove', (event) => {
+      const panel = (event.target as Element).closest<HTMLElement>('.pw-panel');
+      if (!panel) return;
+      const bounds = panel.getBoundingClientRect();
+      panel.style.setProperty('--glass-x', ((event.clientX - bounds.left) / bounds.width * 100) + '%');
+      panel.style.setProperty('--glass-y', ((event.clientY - bounds.top) / bounds.height * 100) + '%');
+    }, { passive: true });
+  }
   document.getElementById('sec-overview')?.classList.add('pw-enhanced');
 }
 
@@ -129,7 +140,7 @@ function render(): void {
     if (t.id) row.onclick = () => data.actions.open(String(t.id));
     rows.append(row);
   }
-  recent.append(rows); grid.append(chart, recent); root.append(grid);
+  recent.append(rows); grid.append(chart, recent); root.append(grid, renderJournalInsights(data.trades));
 }
 
 window.addEventListener('pj:workspace-snapshot', (event: Event) => {
