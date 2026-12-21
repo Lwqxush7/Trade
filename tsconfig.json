@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client", "vite-plugin-pwa/client"]
+  },
+  "include": [
+    "server.ts",
+    "server.test.ts",
+    "chart-viewport.test.ts",
+    "indicators-sessions.test.ts",
+    "vwap.test.ts",
+    "src/**/*.ts"
+  ],
+  "exclude": ["node_modules", "dist", "dev-dist"]
+}

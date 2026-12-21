@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06123B"/>
+      <stop offset="55%" stop-color="#0D226B"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+    <linearGradient id="strokeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#55E5B1"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="112" fill="url(#glow)"/>
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4"/>
+  <!-- Subtle Candlesticks -->
+  <rect x="136" y="250" width="24" height="72" rx="6" fill="rgba(56,189,248,0.28)"/>
+  <line x1="148" y1="226" x2="148" y2="344" stroke="rgba(56,189,248,0.45)" stroke-width="6" stroke-linecap="round"/>
+  <rect x="218" y="208" width="24" height="66" rx="6" fill="rgba(124,77,255,0.32)"/>
+  <line x1="230" y1="184" x2="230" y2="296" stroke="rgba(124,77,255,0.48)" stroke-width="6" stroke-linecap="round"/>
+  <rect x="300" y="156" width="24" height="84" rx="6" fill="rgba(85,229,177,0.32)"/>
+  <line x1="312" y1="130" x2="312" y2="262" stroke="rgba(85,229,177,0.52)" stroke-width="6" stroke-linecap="round"/>
+  <!-- Rising Chart Line -->
+  <polyline points="110,336 196,250 264,292 384,158" fill="none" stroke="url(#strokeGrad)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="326,158 384,158 384,216" fill="none" stroke="#55E5B1" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
