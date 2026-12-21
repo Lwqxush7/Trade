@@ -154,6 +154,11 @@ export function renderLandingPage(): void {
                 Demo'yu İncele
               </button>
             </div>
+            <div class="lp-product-highlights" aria-label="Temel özellikler">
+              <div><strong>İşlem günlüğü</strong><span>CSV ve manuel kayıt</span></div>
+              <div><strong>Risk takibi</strong><span>Limit ve düşüş görünümü</span></div>
+              <div><strong>Analiz</strong><span>Seans ve strateji kırılımı</span></div>
+            </div>
             <div class="lp-hero-subnote">
               <span>Hesap açmadan tarayıcıda başla</span>
               <span aria-hidden="true">·</span>
