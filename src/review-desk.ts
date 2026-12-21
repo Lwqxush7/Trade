@@ -37,8 +37,10 @@ export function createReviewDesk(trades: readonly WorkspaceTrade[]): HTMLElement
   const foot = document.createElement('div'); foot.className = 'rd-foot';
   const exportBtn = document.createElement('button'); exportBtn.type = 'button'; exportBtn.className = 'pw-button pw-secondary'; exportBtn.textContent = 'Notu indir';
   exportBtn.onclick = () => {
-    const text = '# Günlük inceleme · ' + date + '\\n\\n' + list.textContent + '\\n\\n' + note.value;
-    const url = URL.createObjectURL(new Blob([text.replace(/\\n/g,'\\n')], {type:'text/markdown;charset=utf-8'}));
+    const newline = String.fromCharCode(10);
+    const items = Array.from(list.querySelectorAll('label')).map((row,i) => '- [' + (checks[i] ? 'x' : ' ') + '] ' + row.textContent);
+    const text = ['# Günlük inceleme · ' + date, '', ...items, '', note.value].join(newline);
+    const url = URL.createObjectURL(new Blob([text], {type:'text/markdown;charset=utf-8'}));
     const a = document.createElement('a'); a.href = url; a.download = 'gunluk-inceleme-' + date + '.md'; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
