@@ -138,13 +138,13 @@ export function renderLandingPage(): void {
       <section class="lp-hero" id="lp-sec-hero">
         <div class="lp-container lp-hero-grid">
           <div class="lp-reveal is-visible">
-            <p class="lp-eyebrow">AI Performans Koçu · Kural Tabanlı Risk Takibi · Grafik Replay</p>
+            <p class="lp-eyebrow">PROP JOURNAL · TRADING WORKSPACE</p>
             <h1 class="lp-hero-title">
-              Her işlemi kaydet. Her stratejiyi ölç.
-              <span class="lp-hero-title-accent">Performansını gerçekten anla.</span>
+              Günlüğünü aç.
+              <span class="lp-hero-title-accent">Verini keşfet.</span>
             </h1>
             <p class="lp-hero-desc">
-              ${platformCount} broker ve platform formatından CSV aktar; günlük kayıp, trailing drawdown ve tutarlılık limitlerini gerçek zamanlı izle. İsteğe bağlı AI Koç ile seans öncesi planını, gün sonu incelemeni ve haftalık performansını yalnızca kendi verilerinle yorumla.
+              İşlem kayıtlarını, günlük notlarını ve performans analizini tek çalışma alanında birleştir. Örnek paneli keşfet veya kendi günlüğünü oluşturmaya başla.
             </p>
             <div class="lp-hero-cta-row">
               <button type="button" class="lp-btn lp-btn-primary lp-btn-lg" id="lpHeroStartBtn">
@@ -172,7 +172,7 @@ export function renderLandingPage(): void {
               <div class="lp-preview-chrome">
                 <div>
                   <span class="lp-preview-title" id="lpHeroChromeTitle">Prop Journal · Genel Bakış</span>
-                  <span class="lp-preview-meta" id="lpHeroChromeMeta" style="display:block;">Örnek Senaryo · Kural tabanlı</span>
+                  <span class="lp-preview-meta" id="lpHeroChromeMeta" style="display:block;">Etkileşimli örnek çalışma alanı</span>
                 </div>
                 <div class="lp-hero-tab-pills" role="tablist" aria-label="Önizleme Görünümü">
                   ${heroTabs
